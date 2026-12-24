@@ -1,0 +1,81 @@
+---
+/* A resource card: a sheet of paper pinned to the cork, with a coloured icon, a title and what it is. */
+import Pin from './Pin.astro';
+
+export type Kind = 'book' | 'cards' | 'video' | 'music' | 'sheet' | 'game';
+
+interface Props {
+  title: string;
+  detail: string;
+  kind: Kind;
+  pin?: 'red' | 'blue' | 'green' | 'yellow';
+  /** Small tilt in degrees, so the board looks pinned by hand */
+  tilt?: number;
+}
+
+const { title, detail, kind, pin = 'red', tilt = 0 } = Astro.props;
+
+// Background and stroke of each kind's icon (pairs with at least 4.5:1)
+const tones: Record<Kind, { bg: string; ink: string }> = {
+  book: { bg: 'var(--ml-note-pink)', ink: 'var(--ml-red-ink)' },
+  cards: { bg: 'var(--ml-note-blue)', ink: 'var(--ml-blue-ink)' },
+  video: { bg: 'var(--ml-note-green)', ink: 'var(--ml-green-ink)' },
+  music: { bg: 'var(--ml-note-cream)', ink: 'var(--ml-yellow-ink)' },
+  sheet: { bg: 'var(--ml-note-green)', ink: 'var(--ml-green-ink)' },
+  game: { bg: 'var(--ml-note-purple)', ink: 'var(--ml-purple-ink)' },
+};
+const tone = tones[kind];
+---
+
+<article class="card paper" style={`--tilt: ${tilt}deg; --icon-bg: ${tone.bg}; --icon-ink: ${tone.ink}`}>
+  <Pin color={pin} />
+  <div class="icon">
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      {kind === 'book' && (<><path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0z" /><path d="M20 5c-3-1.5-5.5-1.5-8 0v14c2.5-1.5 5-1.5 8 0z" /></>)}
+      {kind === 'cards' && (<><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></>)}
+      {kind === 'video' && (<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="M10 9l5 3-5 3z" /></>)}
+      {kind === 'music' && (<><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></>)}
+      {kind === 'sheet' && (<><path d="M6 3h9l4 4v14H6z" /><path d="M9 12h7M9 16h5" /></>)}
+      {kind === 'game' && (<><rect x="3" y="6" width="18" height="12" rx="4" /><path d="M8 10v4M6 12h4" /><circle cx="16" cy="11" r="1" /><circle cx="18" cy="13" r="1" /></>)}
+    </svg>
+  </div>
+  <div>
+    <h3>{title}</h3>
+    <p>{detail}</p>
+  </div>
+</article>
+
+<style>
+  .card {
+    display: flex;
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-5) var(--ui-space-4) var(--ui-space-4);
+    transform: rotate(var(--tilt));
+    transition: transform var(--ui-duration-base) var(--ui-ease-standard);
+  }
+  @media (hover: hover) {
+    .card:hover {
+      transform: rotate(0deg) translateY(-2px);
+    }
+  }
+  .icon {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    background: var(--icon-bg);
+    color: var(--icon-ink);
+  }
+  h3 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  p {
+    margin: var(--ui-space-1) 0 0;
+    font-size: var(--ui-font-size-subhead);
+    color: var(--ml-ink-soft);
+  }
+</style>

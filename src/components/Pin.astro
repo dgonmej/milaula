@@ -1,0 +1,21 @@
+---
+/* A push pin at the top of a sheet of paper (decoration only). */
+interface Props {
+  color?: 'red' | 'blue' | 'green' | 'yellow';
+}
+const { color = 'red' } = Astro.props;
+---
+
+<svg class="pin" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" focusable="false">
+  <circle cx="11" cy="11" r="8" fill={`var(--ml-${color})`}></circle>
+  <circle cx="8.5" cy="8.5" r="2.5" fill="#ffffff" opacity=".55"></circle>
+</svg>
+
+<style>
+  .pin {
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    margin-left: -11px;
+  }
+</style>

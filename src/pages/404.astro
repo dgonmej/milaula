@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Página no encontrada">
+  <section class="lost paper" aria-labelledby="titulo">
+    <h1 id="titulo" class="hand">Esta página no está en el corcho</h1>
+    <p>Puede que la dirección esté mal escrita o que el tablero ya no exista.</p>
+    <dgonmej-ui-button variant="primary" href="/">Volver al inicio</dgonmej-ui-button>
+  </section>
+</Base>
+
+<style>
+  .lost {
+    max-width: 34rem;
+    margin: var(--ui-space-8) auto;
+    padding: var(--ui-space-6) var(--ui-space-5);
+    transform: rotate(-0.8deg);
+  }
+  h1 {
+    font-size: clamp(2rem, 6vw, 2.75rem);
+  }
+  p {
+    margin: var(--ui-space-4) 0 var(--ui-space-5);
+  }
+</style>
