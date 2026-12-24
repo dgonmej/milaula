@@ -1,0 +1,134 @@
+/*
+ * Milaula theme on top of the dgonmej-ui tokens (ML-09): a classroom cork board with paper, push pins and tape.
+ * Schoolbell (school handwriting) for titles, Lexend (made for easy reading) for everything else.
+ * Light only for now (decided on 2026-12-21): the paper and the cork are the look.
+ * Every text pair meets WCAG AA (4.5:1, controls 3:1). Text never sits directly on the cork: always on paper.
+ */
+
+:root {
+  /* Palette: crayons and markers on cork */
+  --ml-cork: #c8925a;
+  --ml-cork-dot-dark: rgb(90 50 15 / 0.28);
+  --ml-cork-dot-light: rgb(255 235 200 / 0.22);
+  --ml-frame: #8b5a2b;
+  --ml-paper: #fffdf6;
+  --ml-ink: #2b2118;
+  --ml-ink-soft: #5c4a3a;
+  --ml-red: #e5484d;
+  --ml-red-ink: #b4232a;
+  --ml-orange-ink: #c2410c;
+  --ml-blue: #2f6fdb;
+  --ml-blue-ink: #1f4fa8;
+  --ml-green: #30a46c;
+  --ml-green-ink: #1e7a4c;
+  --ml-yellow: #f5b700;
+  --ml-yellow-ink: #8a5a00;
+  --ml-purple-ink: #5b34a8;
+  /* Notes and labels (paper of different colours) */
+  --ml-note-yellow: #fff3c4;
+  --ml-note-sticky: #ffe96b;
+  --ml-note-green: #ddf3e4;
+  --ml-note-pink: #fde2e1;
+  --ml-note-blue: #e3edfc;
+  --ml-note-purple: #ede4fb;
+  --ml-note-cream: #fff0c2;
+  /* Tape, half transparent over the paper */
+  --ml-tape-red: rgb(229 72 77 / 0.55);
+  --ml-tape-blue: rgb(47 111 219 / 0.5);
+  --ml-tape-yellow: rgb(245 183 0 / 0.6);
+  /* Paper resting on the cork: a short contact shadow and a long soft one */
+  --ml-shadow-paper: 0 1px 0 rgb(0 0 0 / 0.08), 0 10px 18px rgb(60 30 0 / 0.28);
+  --ml-shadow-label: 0 6px 12px rgb(60 30 0 / 0.25);
+
+  --ml-font-hand: 'Schoolbell', 'Comic Sans MS', 'Chalkboard SE', cursive;
+  --ml-font-text: 'Lexend Variable', 'Lexend', system-ui, sans-serif;
+  --ml-site-max: 80rem;
+
+  /* dgonmej-ui with this theme */
+  --ui-font-family: var(--ml-font-text);
+  --ui-font-family-display: var(--ml-font-hand);
+  --ui-color-background: var(--ml-cork);
+  --ui-color-surface: var(--ml-paper);
+  --ui-color-text: var(--ml-ink);
+  --ui-color-text-muted: var(--ml-ink-soft);
+  --ui-color-separator: #e8dcc8;
+  --ui-color-border: var(--ml-ink);
+  --ui-color-primary: var(--ml-blue);
+  --ui-color-primary-hover: var(--ml-blue-ink);
+  --ui-color-primary-text: var(--ml-blue-ink);
+  --ui-color-primary-tint: var(--ml-note-blue);
+  --ui-color-primary-glow: transparent;
+  --ui-color-primary-contrast: #ffffff;
+  --ui-color-focus: var(--ml-blue-ink);
+  --ui-gradient-primary: var(--ml-blue);
+  --ui-gradient-ambient: none;
+  --ui-gradient-sheen: none;
+  --ui-shadow-sm: var(--ml-shadow-label);
+  --ui-shadow-md: var(--ml-shadow-paper);
+  --ui-shadow-lg: var(--ml-shadow-paper);
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--ml-font-text);
+  font-size: var(--ui-font-size-body);
+  line-height: var(--ui-line-height-body);
+  color: var(--ml-ink);
+  background-color: var(--ml-cork);
+  /* Cork grain: two layers of dots */
+  background-image:
+    radial-gradient(var(--ml-cork-dot-dark) 1.2px, transparent 1.6px),
+    radial-gradient(var(--ml-cork-dot-light) 1px, transparent 1.5px);
+  background-size: 9px 9px, 13px 13px;
+  background-position: 0 0, 4px 6px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.15;
+}
+
+a {
+  color: var(--ml-blue-ink);
+  text-underline-offset: 0.18em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ui-color-focus);
+  outline-offset: 3px;
+}
+
+/* A sheet of paper on the cork */
+.paper {
+  position: relative;
+  background: var(--ml-paper);
+  box-shadow: var(--ml-shadow-paper);
+}
+
+.hand {
+  font-family: var(--ml-font-hand);
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

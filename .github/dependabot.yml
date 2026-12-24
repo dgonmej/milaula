@@ -1,0 +1,23 @@
+# Flags new versions with pull requests to main, once a week. Patches and minor versions
+# arrive together in a single PR; each major version in its own, because it may break something.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      menores:
+        update-types: [minor, patch]
+    ignore:
+      # Node types follow the server's version (24); TypeScript 7 changes a lot: it is upgraded by hand
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

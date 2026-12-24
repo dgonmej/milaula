@@ -1,0 +1,38 @@
+---
+/* A column title: a coloured paper label held with a strip of tape. */
+interface Props {
+  color: 'yellow' | 'green' | 'pink';
+  tape: 'red' | 'blue' | 'yellow';
+  tilt?: number;
+}
+const { color, tape, tilt = 0 } = Astro.props;
+---
+
+<div class="label" style={`--label: var(--ml-note-${color}); --tape: var(--ml-tape-${tape}); --tilt: ${tilt}deg`}>
+  <span class="tape" aria-hidden="true"></span>
+  <h2 class="hand"><slot /></h2>
+</div>
+
+<style>
+  .label {
+    position: relative;
+    align-self: flex-start;
+    padding: var(--ui-space-2) var(--ui-space-5);
+    background: var(--label);
+    box-shadow: var(--ml-shadow-label);
+    transform: rotate(var(--tilt));
+  }
+  .tape {
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    width: 70px;
+    height: 20px;
+    margin-left: -35px;
+    background: var(--tape);
+    transform: rotate(3deg);
+  }
+  h2 {
+    font-size: 1.875rem;
+  }
+</style>

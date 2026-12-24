@@ -1,0 +1,128 @@
+---
+/*
+ * Home page while Milaula is being built: what it is and an example board with the cork and paper look (ML-09).
+ * The real boards come from the API and OneDrive in later tasks (ML-02, ML-05).
+ */
+import Base from '../layouts/Base.astro';
+import Card from '../components/Card.astro';
+import Label from '../components/Label.astro';
+---
+
+<Base>
+  <section class="intro paper" aria-labelledby="titulo">
+    <h1 id="titulo" class="hand">Tableros de corcho para tu clase</h1>
+    <p>
+      Ordena los cuentos, fichas, vídeos y juegos de cada unidad en tarjetas, como en el corcho del aula. Los archivos se
+      quedan en tu OneDrive y el tablero se puede proyectar o compartir con el alumnado.
+    </p>
+    <p class="soon">Estamos preparándolo. Abajo tienes un tablero de ejemplo.</p>
+  </section>
+
+  <section class="board" aria-labelledby="ejemplo">
+    <div class="board-head paper">
+      <p class="class-name">Tablero de ejemplo · 3.º A</p>
+      <h2 id="ejemplo" class="hand">El bosque en otoño</h2>
+    </div>
+
+    <div class="columns">
+      <section class="column" aria-label="Leemos">
+        <Label color="yellow" tape="red" tilt={-1.5}>Leemos</Label>
+        <Card kind="book" title="El erizo que no quería dormir" detail="Cuento en PDF, 12 páginas" pin="red" tilt={-1} />
+        <Card kind="cards" title="Palabras del otoño" detail="Tarjetas con pictogramas" pin="blue" tilt={1.2} />
+      </section>
+
+      <section class="column" aria-label="Miramos y escuchamos">
+        <Label color="green" tape="blue" tilt={1}>Miramos y escuchamos</Label>
+        <Card kind="video" title="Sonidos del bosque" detail="Vídeo de 3 minutos" pin="green" tilt={0.8} />
+        <Card kind="music" title="Canción de las hojas" detail="Audio para cantar juntos" pin="yellow" tilt={-1.4} />
+      </section>
+
+      <section class="column" aria-label="Jugamos">
+        <Label color="pink" tape="yellow" tilt={-0.8}>Jugamos</Label>
+        <Card kind="sheet" title="Cuenta las bellotas" detail="Ficha para imprimir" pin="red" tilt={1} />
+        <Card kind="game" title="Memoria de animales" detail="Juego en la web" pin="blue" tilt={-1} />
+        <div class="sticky">
+          <p class="hand">Mañana traemos hojas secas del parque</p>
+          <p class="by">Nota de la maestra</p>
+        </div>
+      </section>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .intro {
+    max-width: 44rem;
+    margin: 0 auto var(--ui-space-8);
+    padding: var(--ui-space-6) var(--ui-space-5);
+    transform: rotate(-0.5deg);
+  }
+  .intro h1 {
+    font-size: clamp(2.25rem, 7vw, 3.25rem);
+  }
+  .intro p {
+    margin: var(--ui-space-4) 0 0;
+    max-width: 38rem;
+    font-size: 1.0625rem;
+  }
+  .intro .soon {
+    color: var(--ml-ink-soft);
+    font-size: var(--ui-font-size-subhead);
+  }
+
+  .board-head {
+    display: inline-block;
+    margin-bottom: var(--ui-space-8);
+    padding: var(--ui-space-3) var(--ui-space-5);
+    transform: rotate(0.6deg);
+  }
+  .class-name {
+    margin: 0;
+    font-size: var(--ui-font-size-subhead);
+    color: var(--ml-ink-soft);
+  }
+  .board-head h2 {
+    font-size: 2.125rem;
+  }
+
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-8);
+  }
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-5);
+  }
+  @media (min-width: 48rem) {
+    .columns {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .columns {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--ui-space-8) 2.5rem;
+    }
+  }
+
+  .sticky {
+    padding: var(--ui-space-4);
+    background: var(--ml-note-sticky);
+    box-shadow: var(--ml-shadow-paper);
+    transform: rotate(2deg);
+  }
+  .sticky p {
+    margin: 0;
+  }
+  .sticky .hand {
+    font-size: 1.5rem;
+    line-height: 1.4;
+  }
+  .sticky .by {
+    margin-top: var(--ui-space-2);
+    font-size: var(--ui-font-size-subhead);
+    color: #4a3a10;
+  }
+</style>

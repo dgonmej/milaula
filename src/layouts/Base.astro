@@ -1,0 +1,104 @@
+---
+/* The page: paper header on the cork, the content and a short footer. Stores nothing in the browser. */
+import '@fontsource/schoolbell/400.css';
+import '@fontsource-variable/lexend';
+import 'dgonmej-ui/tokens.css';
+import '../styles/theme.css';
+import Logo from '../components/Logo.astro';
+import { site } from '../lib/site.ts';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title, description = site.description } = Astro.props;
+const fullTitle = title ? `${title} | ${site.name}` : `${site.name}: tableros de corcho para el aula`;
+const canonical = new URL(Astro.url.pathname, site.url).href;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content={site.author} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="es_ES" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content="#fffdf6" />
+  </head>
+  <body>
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <header class="top">
+      <Logo />
+      <slot name="actions" />
+    </header>
+    <main id="contenido">
+      <slot />
+    </main>
+    <footer class="foot">
+      <p class="paper">Milaula es un proyecto de <a href="https://dgonmej.com">Diego González</a> para el aula.</p>
+    </footer>
+    <script>
+      import 'dgonmej-ui';
+    </script>
+  </body>
+</html>
+
+<style>
+  .skip {
+    position: absolute;
+    left: var(--ui-space-4);
+    top: -100px;
+    z-index: 10;
+    padding: var(--ui-space-2) var(--ui-space-4);
+    background: var(--ml-paper);
+    color: var(--ml-ink);
+  }
+  .skip:focus {
+    top: var(--ui-space-3);
+  }
+  .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-3) var(--ui-space-6);
+    padding: var(--ui-space-3) max(var(--ui-space-4), env(safe-area-inset-left)) var(--ui-space-3);
+    background: var(--ml-paper);
+    border-bottom: 8px solid var(--ml-frame);
+  }
+  main {
+    max-width: var(--ml-site-max);
+    margin: 0 auto;
+    padding: var(--ui-space-8) var(--ui-space-4);
+  }
+  .foot {
+    display: flex;
+    justify-content: center;
+    padding: 0 var(--ui-space-4) var(--ui-space-8);
+  }
+  .foot p {
+    margin: 0;
+    padding: var(--ui-space-3) var(--ui-space-5);
+    font-size: var(--ui-font-size-footnote);
+    color: var(--ml-ink-soft);
+    transform: rotate(-0.6deg);
+  }
+  @media (min-width: 48rem) {
+    .top {
+      padding-inline: var(--ui-space-8);
+    }
+    main {
+      padding-inline: var(--ui-space-8);
+    }
+  }
+</style>
