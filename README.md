@@ -9,8 +9,14 @@ Astro con los componentes de [dgonmej-ui](https://github.com/dgonmej/dgonmej-ui)
 ```bash
 git config core.hooksPath .githooks
 npm install
-npm run dev                 # http://localhost:4350
+npm run dev                 # http://localhost:4350 (pasa /api/ a milaula-api en :3050, o a API_URL)
 ```
+
+## Páginas
+
+- `/`: portada con un tablero de ejemplo fijo.
+- `/entrar/`: inicio de sesión (las cuentas las crea la administración con `user:create`).
+- `/tableros/` y `/tablero/?id=…`: los tableros, cargados en el navegador desde la API. Sin sesión, a `/entrar/`.
 
 ## Comprobar
 

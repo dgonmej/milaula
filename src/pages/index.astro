@@ -9,13 +9,15 @@ import Label from '../components/Label.astro';
 ---
 
 <Base>
+  <a slot="actions" class="enter" href="/entrar/">Entrar</a>
+
   <section class="intro paper" aria-labelledby="titulo">
     <h1 id="titulo" class="hand">Tableros de corcho para tu clase</h1>
     <p>
       Ordena los cuentos, fichas, vídeos y juegos de cada unidad en tarjetas, como en el corcho del aula. Los archivos se
       quedan en tu OneDrive y el tablero se puede proyectar o compartir con el alumnado.
     </p>
-    <p class="soon">Estamos preparándolo. Abajo tienes un tablero de ejemplo.</p>
+    <p class="soon">Estamos preparándolo. Si ya tienes cuenta, <a href="/entrar/">entra</a>; si no, abajo tienes un tablero de ejemplo.</p>
   </section>
 
   <section class="board" aria-labelledby="ejemplo">
@@ -51,6 +53,21 @@ import Label from '../components/Label.astro';
 </Base>
 
 <style>
+  .enter {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--ui-control-height);
+    padding: 0 var(--ui-space-5);
+    font-weight: 600;
+    color: var(--ui-color-primary-contrast);
+    background: var(--ml-blue-ink);
+    border-radius: var(--ui-radius-pill);
+    text-decoration: none;
+    transition: transform var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  .enter:active {
+    transform: scale(0.97);
+  }
   .intro {
     max-width: 44rem;
     margin: 0 auto var(--ui-space-8);

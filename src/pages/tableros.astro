@@ -1,0 +1,131 @@
+---
+/*
+ * The user's boards: one per folder inside Aplicaciones/Milaula in OneDrive (ML-02). Loaded in the browser;
+ * without a session, off to /entrar/. Creating boards from here comes with ML-05.
+ */
+import Base from '../layouts/Base.astro';
+import Pin from '../components/Pin.astro';
+import UserBar from '../components/UserBar.astro';
+---
+
+<Base title="Tus tableros" description="Los tableros de Milaula.">
+  <UserBar slot="actions" />
+
+  <div class="head paper">
+    <h1 class="hand">Tus tableros</h1>
+  </div>
+
+  <p id="status" class="status paper" role="status">Cargando tableros…</p>
+  <ul id="boards" class="boards" hidden></ul>
+
+  <template id="board-tpl">
+    <li class="board paper">
+      <Pin color="red" />
+      <h2 class="hand"><a class="open" href="#"></a></h2>
+      <p class="count"></p>
+    </li>
+  </template>
+</Base>
+
+<script>
+  import { api, ApiError, requireUser, showUser, type BoardSummary } from '../lib/api.ts';
+
+  const status = document.querySelector<HTMLElement>('#status')!;
+  const list = document.querySelector<HTMLUListElement>('#boards')!;
+  const tpl = document.querySelector<HTMLTemplateElement>('#board-tpl')!;
+  const pins = ['red', 'blue', 'green', 'yellow'];
+
+  const countText = (n: number) => (n === 0 ? 'Vacío' : n === 1 ? '1 elemento' : `${n} elementos`);
+
+  try {
+    showUser(await requireUser());
+    const { boards } = await api<{ boards: BoardSummary[] }>('/boards');
+    if (boards.length === 0) {
+      status.textContent =
+        'Todavía no hay tableros. Crea una carpeta dentro de Aplicaciones/Milaula en OneDrive y aparecerá aquí.';
+    } else {
+      boards.forEach((board, i) => {
+        const item = tpl.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
+        item.style.setProperty('--tilt', `${[-1, 0.8, -0.5, 1.2][i % 4]}deg`);
+        item.querySelector('circle')?.setAttribute('fill', `var(--ml-${pins[i % pins.length]})`);
+        const link = item.querySelector<HTMLAnchorElement>('.open')!;
+        link.textContent = board.name;
+        link.href = `/tablero/?id=${encodeURIComponent(board.id)}`;
+        item.querySelector('.count')!.textContent = countText(board.items);
+        list.append(item);
+      });
+      status.hidden = true;
+      list.hidden = false;
+    }
+  } catch (error) {
+    status.textContent = error instanceof ApiError ? error.message : 'No se han podido cargar los tableros.';
+    status.classList.add('is-error');
+  }
+</script>
+
+<style>
+  .head {
+    display: inline-block;
+    margin-bottom: var(--ui-space-8);
+    padding: var(--ui-space-3) var(--ui-space-5);
+    transform: rotate(-0.6deg);
+  }
+  h1 {
+    font-size: clamp(2.25rem, 7vw, 3rem);
+  }
+  .status {
+    max-width: 36rem;
+    margin: 0;
+    padding: var(--ui-space-4) var(--ui-space-5);
+  }
+  .status.is-error {
+    background: var(--ml-note-pink);
+    color: var(--ml-red-ink);
+  }
+  .boards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ui-space-8);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .boards[hidden] {
+    display: none;
+  }
+  .board {
+    padding: var(--ui-space-6) var(--ui-space-5) var(--ui-space-4);
+    transform: rotate(var(--tilt, 0deg));
+    transition: transform var(--ui-duration-base) var(--ui-ease-standard);
+  }
+  @media (hover: hover) {
+    .board:hover {
+      transform: rotate(0deg) translateY(-2px);
+    }
+  }
+  .board h2 {
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+  }
+  .open {
+    color: inherit;
+    text-decoration: none;
+  }
+  .open::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .open:focus-visible {
+    outline: none;
+  }
+  .board:has(.open:focus-visible) {
+    outline: 3px solid var(--ui-color-focus);
+    outline-offset: 3px;
+  }
+  .count {
+    margin: var(--ui-space-1) 0 0;
+    color: var(--ml-ink-soft);
+    font-size: var(--ui-font-size-subhead);
+  }
+</style>

@@ -1,0 +1,83 @@
+/*
+ * Calls to milaula-api from the browser (same address: /api/...). The session travels in an httpOnly cookie.
+ */
+
+export type User = { id: number; email: string; name: string; role: 'admin' | 'teacher' };
+
+export type BoardSummary = { id: string; name: string; items: number; modified?: string };
+
+export type CardItem = {
+  id: string;
+  name: string;
+  size: number;
+  mimeType?: string;
+  modified?: string;
+  webUrl?: string;
+};
+
+export type Board = {
+  id: string;
+  name: string;
+  webUrl?: string;
+  sections: { id: string | null; name: string | null; cards: CardItem[] }[];
+};
+
+/** The API answered with an error; message is already in Spanish, for the user */
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
+      ...init,
+      credentials: 'same-origin',
+      headers: { ...(init.body ? { 'content-type': 'application/json' } : {}), ...init.headers },
+    });
+  } catch {
+    throw new ApiError('No hay conexión con Milaula. Comprueba internet y vuelve a intentarlo.', 0);
+  }
+  const data = res.headers.get('content-type')?.includes('application/json') ? await res.json() : null;
+  if (!res.ok) throw new ApiError(data?.error ?? 'Algo ha fallado. Inténtalo de nuevo.', res.status);
+  return data as T;
+}
+
+/** Only addresses of this site, so «volver» cannot send anyone elsewhere */
+export const safeReturn = (value: string | null) =>
+  value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/tableros/';
+
+/** The session user, or off to the sign-in page (coming back here afterwards) */
+export async function requireUser(): Promise<User> {
+  try {
+    return await api<User>('/auth/me');
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      const back = location.pathname + location.search;
+      location.replace(`/entrar/?volver=${encodeURIComponent(back)}`);
+      return new Promise(() => {});
+    }
+    throw error;
+  }
+}
+
+export async function signOut() {
+  try {
+    await api('/auth/logout', { method: 'POST' });
+  } finally {
+    location.assign('/entrar/');
+  }
+}
+
+/** Shows the signed-in user in the header (UserBar) */
+export function showUser(user: User) {
+  const bar = document.querySelector<HTMLElement>('[data-user-bar]');
+  const name = document.querySelector<HTMLElement>('[data-user-name]');
+  if (!bar || !name) return;
+  name.textContent = user.name;
+  bar.hidden = false;
+}

@@ -1,0 +1,43 @@
+---
+/* Who is signed in and the button to sign out, in the header. Filled in by the page's script (requireUser). */
+---
+
+<div class="user-bar" data-user-bar hidden>
+  <span class="name" data-user-name></span>
+  <button type="button" class="sign-out" data-sign-out>Salir</button>
+</div>
+
+<script>
+  import { signOut } from '../lib/api.ts';
+  document.querySelector('[data-sign-out]')?.addEventListener('click', () => signOut());
+</script>
+
+<style>
+  .user-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-3);
+  }
+  .user-bar[hidden] {
+    display: none;
+  }
+  .name {
+    font-size: var(--ui-font-size-subhead);
+    color: var(--ml-ink-soft);
+  }
+  .sign-out {
+    min-height: var(--ui-control-height);
+    padding: 0 var(--ui-space-4);
+    font: inherit;
+    font-weight: 600;
+    color: var(--ml-blue-ink);
+    background: transparent;
+    border: 2px solid currentColor;
+    border-radius: var(--ui-radius-pill);
+    cursor: pointer;
+    transition: transform var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  .sign-out:active {
+    transform: scale(0.97);
+  }
+</style>

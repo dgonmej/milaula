@@ -4,7 +4,35 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-const PAGES = ['/'];
+/*
+ * No API in these tests: every /api/ call is answered here. Signed out by default; signedIn() fakes a session
+ * with one board.
+ */
+const BOARD = {
+  id: 'ABC123!s1',
+  name: 'El bosque en otoño',
+  sections: [
+    { id: null, name: null, cards: [{ id: 'f1', name: 'Plan de la unidad.docx', size: 20480, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', webUrl: 'https://onedrive.live.com/f1' }] },
+    { id: 's1', name: 'Leemos', cards: [{ id: 'f2', name: 'El erizo que no quería dormir.pdf', size: 2400000, mimeType: 'application/pdf', webUrl: 'https://onedrive.live.com/f2' }] },
+    { id: 's2', name: 'Jugamos', cards: [] },
+  ],
+};
+
+async function signedOut(page: Page) {
+  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: { error: 'Inicia sesión' } }));
+}
+
+async function signedIn(page: Page) {
+  await page.route('**/api/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/auth/me') return route.fulfill({ json: { id: 1, email: 'm@e.es', name: 'Maestra', role: 'teacher' } });
+    if (path === '/api/boards') return route.fulfill({ json: { boards: [{ id: BOARD.id, name: BOARD.name, items: 3 }] } });
+    if (path === `/api/boards/${encodeURIComponent(BOARD.id)}`) return route.fulfill({ json: BOARD });
+    return route.fulfill({ status: 404, json: { error: 'Este tablero no existe o se ha borrado.' } });
+  });
+}
+
+const PAGES = ['/', '/entrar/'];
 const WIDTHS = [320, 375, 768, 1280];
 const SCHEMES = ['light', 'dark'] as const;
 
@@ -26,8 +54,10 @@ for (const scheme of SCHEMES)
       await page.emulateMedia({ colorScheme: scheme });
       await page.setViewportSize({ width, height: 800 });
       const errors: string[] = [];
-      page.on('console', (m) => m.type() === 'error' && errors.push(`${page.url()}: ${m.text()}`));
+      // The browser logs the expected 401 of /api/auth/me when signed out; that one is not an error of the page
+      page.on('console', (m) => m.type() === 'error' && !m.text().includes('status of 401') && errors.push(`${page.url()}: ${m.text()}`));
       page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
+      await signedOut(page);
       for (const path of PAGES) {
         const res = await page.goto(path);
         expect(res?.status(), path).toBe(200);
@@ -36,7 +66,7 @@ for (const scheme of SCHEMES)
         const { excess, culprit } = await overflow(page);
         expect(excess, `${path} overflows by ${excess} px because of ${culprit}`).toBe(0);
         // The paper stays light whatever the system mode
-        const paper = await page.locator('.intro').evaluate((el) => getComputedStyle(el).backgroundColor);
+        const paper = await page.locator('main .paper').first().evaluate((el) => getComputedStyle(el).backgroundColor);
         expect(paper).toBe('rgb(255, 253, 246)');
       }
       expect(errors).toEqual([]);
@@ -75,4 +105,55 @@ test('keyboard users can skip to the content', async ({ page }) => {
   // Safari only moves to links with Tab when Option is held (or with its «Press Tab to highlight» setting)
   await page.keyboard.press('Alt+Tab');
   await expect(page.getByRole('link', { name: 'Saltar al contenido' })).toBeFocused();
+});
+
+test('without a session, the boards send you to sign in and back', async ({ page }) => {
+  await signedOut(page);
+  await page.goto('/tableros/');
+  await expect(page).toHaveURL(/\/entrar\/\?volver=%2Ftableros%2F$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Entrar' })).toBeVisible();
+});
+
+test('signing in with a wrong password says so', async ({ page }) => {
+  await page.route('**/api/**', (route) =>
+    route.request().url().endsWith('/api/auth/login')
+      ? route.fulfill({ status: 401, json: { error: 'El correo o la contraseña no son correctos' } })
+      : route.fulfill({ status: 401, json: { error: 'Inicia sesión' } }),
+  );
+  await page.goto('/entrar/');
+  await page.getByLabel('Correo').fill('m@e.es');
+  await page.getByLabel('Contraseña').fill('mal');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos');
+});
+
+test('a «volver» outside the site is ignored', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/entrar/?volver=//ejemplo.com/');
+  await expect(page).toHaveURL(/\/tableros\/$/);
+});
+
+for (const width of WIDTHS)
+  test(`a board at ${width} px: its columns and cards, no overflow`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await signedIn(page);
+    await page.goto('/tableros/');
+    await page.getByRole('link', { name: BOARD.name }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(BOARD.name);
+    for (const name of ['Para empezar', 'Leemos', 'Jugamos']) {
+      await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+    }
+    const card = page.getByRole('link', { name: 'El erizo que no quería dormir' });
+    await expect(card).toHaveAttribute('href', 'https://onedrive.live.com/f2');
+    await expect(page.getByText('PDF, 2,3 MB')).toBeVisible();
+    await expect(page.getByText('Sin archivos todavía.')).toBeVisible();
+    await expect(page.getByText('Maestra')).toBeVisible();
+    const { excess, culprit } = await overflow(page);
+    expect(excess, `overflows by ${excess} px because of ${culprit}`).toBe(0);
+  });
+
+test('a board that does not exist says so', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/tablero/?id=NOPE');
+  await expect(page.getByRole('status')).toHaveText('Este tablero no existe o se ha borrado.');
 });
