@@ -127,11 +127,12 @@ test('signing in with a wrong password says so', async ({ page }) => {
   await expect(page.getByRole('alert')).toHaveText('El correo o la contraseña no son correctos');
 });
 
-test('a «volver» outside the site is ignored', async ({ page }) => {
-  await signedIn(page);
-  await page.goto('/entrar/?volver=//ejemplo.com/');
-  await expect(page).toHaveURL(/\/tableros\/$/);
-});
+for (const back of ['//ejemplo.com/', '/%09/ejemplo.com/', '/%5C/ejemplo.com/', 'https://ejemplo.com/'])
+  test(`a «volver» outside the site is ignored: ${back}`, async ({ page }) => {
+    await signedIn(page);
+    await page.goto(`/entrar/?volver=${back}`);
+    await expect(page).toHaveURL(/^http:\/\/localhost:\d+\/tableros\/$/);
+  });
 
 for (const width of WIDTHS)
   test(`a board at ${width} px: its columns and cards, no overflow`, async ({ page }) => {

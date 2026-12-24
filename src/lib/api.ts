@@ -47,9 +47,21 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
-/** Only addresses of this site, so «volver» cannot send anyone elsewhere */
-export const safeReturn = (value: string | null) =>
-  value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/tableros/';
+/**
+ * Only addresses of this site, so «volver» cannot send anyone elsewhere. Parsed as the browser does (it drops tabs
+ * and newlines and reads «\\» as «/», so «/\t/ejemplo.com» would be another site) and kept only if same origin.
+ */
+export function safeReturn(value: string | null) {
+  const fallback = '/tableros/';
+  if (!value || !value.startsWith('/')) return fallback;
+  try {
+    const url = new URL(value, location.origin);
+    if (url.origin !== location.origin || url.pathname.startsWith('//')) return fallback;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return fallback;
+  }
+}
 
 /** The session user, or off to the sign-in page (coming back here afterwards) */
 export async function requireUser(): Promise<User> {
