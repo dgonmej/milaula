@@ -1,0 +1,54 @@
+# Builds the site and uploads it to the server (/srv/apps/milaula) when a change reaches main and passes the check,
+# or by hand from the Actions tab.
+# Repo secrets: DEPLOY_SSH_KEY (private key only for this site: on the server, the
+# autodeployer user can only write with rsync into its folder), DEPLOY_HOST and DEPLOY_KNOWN_HOSTS.
+name: Deploy
+
+on:
+  # On merging into main, only when «Check» has passed green (if it fails, nothing is deployed)
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# One at a time: if another arrives, the one running is cancelled (the new one already has the latest)
+concurrency:
+  group: desplegar
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # From «Check», only if it went well; by hand, always
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Compilar
+        run: npm run build
+      - name: Subir al servidor
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/despliegue
+          chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # Assets first and pages after, and old files are deleted at the end: that way no published page
+          # asks for something that is not there (Cloudflare and the browser would cache that 404)
+          subir() { rsync -rlz --chmod=D2775,F664 -e "ssh -i ~/.ssh/despliegue -o IdentitiesOnly=yes" "$@" dist/ "autodeployer@$HOST:"; }
+          subir --exclude '*.html'
+          subir --delete-after
