@@ -19,6 +19,8 @@ import {
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { present } from '../lib/present.ts';
+import { share } from '../lib/share.ts';
 import { enqueue } from '../lib/upload-queue.ts';
 import { view } from '../lib/viewer.ts';
 import { currentPlaces, dragOnWall, inReadingOrder, layOut, narrow, swapped, withPlace, type Place, type Placed } from './wall.ts';
@@ -393,12 +395,12 @@ const allCards = () => board.sections.flatMap((section) => section.cards);
 const isWall = () => board.layout === 'wall';
 
 /** Saves places on the wall, seen at once like any move */
-function placeCards(places: Placed[], said: () => string) {
+function placeCards(cardId: string, places: Placed[], said: () => string) {
   const apply = () => {
-    for (const { id: cardId, x, y } of places) Object.assign(allCards().find((card) => card.id === cardId) ?? {}, { x, y });
+    for (const { id: placed, x, y } of places) Object.assign(allCards().find((card) => card.id === placed) ?? {}, { x, y });
     return said();
   };
-  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], places[0]!.id);
+  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], cardId);
 }
 
 const inList = (card: CardItem) => () => {
@@ -414,14 +416,13 @@ const STEP_Y = 80;
 function wallMoves(card: CardItem, list: CardItem[]): Moves {
   if (narrow.matches) {
     const index = list.indexOf(card);
-    const swap = (other: number, down: boolean) =>
-      placeCards(swapped(columns, allCards(), card.id, list[other]!.id, down), inList(card));
+    const swap = (other: number) => placeCards(card.id, swapped(allCards(), card.id, list[other]!.id), inList(card));
     return {
       items: [
         { value: 'up', label: 'Subir', disabled: index === 0 },
         { value: 'down', label: 'Bajar', disabled: index === list.length - 1 },
       ],
-      actions: { up: () => swap(index - 1, false), down: () => swap(index + 1, true) },
+      actions: { up: () => swap(index - 1), down: () => swap(index + 1) },
     };
   }
   const step = (x: number, y: number, way: string) => () => {
@@ -445,7 +446,7 @@ function wallMoves(card: CardItem, list: CardItem[]): Moves {
 }
 
 function putOnWall(cardId: string, place: Place, said: string) {
-  return placeCards(withPlace(columns, allCards(), cardId, place), () => said);
+  return placeCards(cardId, withPlace(columns, allCards(), cardId, place), () => said);
 }
 
 async function changeLayout(layout: 'columns' | 'wall') {
@@ -458,6 +459,11 @@ async function changeLayout(layout: 'columns' | 'wall') {
     toast.show(messageOf(error), { variant: 'danger' });
   }
 }
+
+const contentUrl = (card: CardItem) => `/api${cardPath(id, card.id)}/content`;
+
+/** The cards in the order they are read: column by column, or from top to bottom of the wall */
+const presentBoard = () => present(isWall() ? inReadingOrder(allCards()) : allCards(), contentUrl);
 
 function cardElement(card: CardItem, moves: Moves) {
   const i = looks.get(card.id) ?? looks.size;
@@ -486,7 +492,7 @@ function cardElement(card: CardItem, moves: Moves) {
     button.textContent = name;
     button.setAttribute('aria-haspopup', 'dialog');
     button.addEventListener('click', async () => {
-      await view(id, card, viewer);
+      await view(card, viewer, contentUrl(card));
       // Safari does not give the focus to a button when it is pressed, so the dialog cannot give it back; and the card
       // may have been drawn again meanwhile
       document.querySelector<HTMLElement>(`[data-id="${CSS.escape(card.id)}"] .open`)?.focus();
@@ -708,11 +714,15 @@ try {
     wall: () => changeLayout('wall'),
     columns: () => changeLayout('columns'),
     duplicate,
-    open:() => window.open(board.webUrl, '_blank', 'noopener'),
+    present: presentBoard,
+    share: () => share(id),
+    open: ()=> window.open(board.webUrl, '_blank', 'noopener'),
   });
   drawMenus = () => {
     addMenu.items = [...(isWall() ? [] : [{ value: 'section', label: 'Nueva sección', icon: 'plus' }]), ...ADD_ITEMS];
     optionsMenu.items = [
+      { value: 'present', label: 'Presentar', disabled: allCards().length === 0 },
+      { value: 'share', label: 'Compartir…', icon: 'link' },
       { value: 'rename', label: 'Cambiar nombre' },
       { value: 'duplicate', label: 'Duplicar tablero' },
       isWall()? { value: 'columns', label: 'Ver en columnas' } : { value: 'wall', label: 'Ver como muro' },

@@ -1,0 +1,133 @@
+---
+/* The presentation of a board, card by card on the whole screen (src/lib/present.ts fills it in). */
+---
+
+<dialog id="presenter" class="presenter" aria-label="Presentación del tablero">
+  <header>
+    <p id="presenter-count" aria-live="polite"></p>
+    <dgonmej-ui-button id="presenter-close" variant="secondary">Salir</dgonmej-ui-button>
+  </header>
+  <p id="presenter-status" role="status" hidden></p>
+  <div id="presenter-stage" class="stage" tabindex="-1"></div>
+  <footer>
+    <dgonmej-ui-button id="presenter-previous" variant="secondary">Anterior</dgonmej-ui-button>
+    <dgonmej-ui-button id="presenter-next">Siguiente</dgonmej-ui-button>
+  </footer>
+</dialog>
+
+<style>
+  .presenter {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    overflow: hidden;
+    color: var(--ml-ink);
+    background: var(--ml-note-cream);
+    border: 0;
+  }
+  .presenter[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  header,
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-3) var(--ui-space-4);
+    background: var(--ml-paper);
+  }
+  header p {
+    margin: 0;
+    font-weight: 600;
+  }
+  #presenter-status {
+    margin: 0;
+    padding: var(--ui-space-3) var(--ui-space-4);
+    text-align: center;
+  }
+  .stage {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    /* Sideways, the finger turns the card */
+    touch-action: pan-y pinch-zoom;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-4);
+  }
+  .stage:focus {
+    outline: none;
+  }
+  .stage :global(h2) {
+    max-width: 100%;
+    margin: 0;
+    font-size: clamp(1.25rem, 3vw, 2rem);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .stage :global(.slide-note) {
+    box-sizing: border-box;
+    width: min(100%, 56rem);
+    margin: auto;
+    padding: var(--ui-space-8) var(--ui-space-5);
+    font-size: clamp(1.5rem, 4.5vw, 3rem);
+    line-height: 1.4;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    background: var(--ml-paper);
+    box-shadow: var(--ml-shadow-paper);
+  }
+  .stage :global(.slide-note[data-color='yellow']) {
+    background: var(--ml-note-yellow);
+  }
+  .stage :global(.slide-note[data-color='blue']) {
+    background: var(--ml-note-blue);
+  }
+  .stage :global(.slide-note[data-color='green']) {
+    background: var(--ml-note-green);
+  }
+  .stage :global(.slide-note[data-color='pink']) {
+    background: var(--ml-note-pink);
+  }
+  .stage :global(.slide-note[data-color='purple']) {
+    background: var(--ml-note-purple);
+  }
+  .stage :global(img),
+  .stage :global(video) {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    object-fit: contain;
+  }
+  .stage :global(audio) {
+    width: min(100%, 32rem);
+    margin: auto;
+  }
+  .stage :global(canvas) {
+    flex: none;
+    width: min(100%, 56rem);
+    background: #ffffff;
+    box-shadow: var(--ml-shadow-label);
+  }
+  .stage :global(.slide-link) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 56px;
+    margin: auto;
+    padding: 0 var(--ui-space-6);
+    font-size: 1.25rem;
+    font-weight: 600;
+    background: var(--ml-paper);
+    box-shadow: var(--ml-shadow-paper);
+    overflow-wrap: anywhere;
+  }
+</style>

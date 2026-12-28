@@ -86,18 +86,75 @@ export function withPlace(wall: HTMLElement, cards: CardItem[], id: string, plac
   return [{ id, ...moved }, ...rest.map((card) => ({ id: card.id, ...places.get(card.id)! }))];
 }
 
-/** Two cards change places: how a list is put in order on narrow screens */
-export function swapped(wall: HTMLElement, cards: CardItem[], id: string, other: string, down: boolean): Placed[] {
-  const places = currentPlaces(wall, cards);
-  let mine = places.get(other)!;
-  let theirs = places.get(id)!;
-  // One on top of the other: changing them would change nothing
-  if (mine.x === theirs.x && mine.y === theirs.y) {
-    const after = { x: mine.x, y: mine.y + 1 };
-    [mine, theirs] = down ? [after, mine] : [mine, after];
+/** How wide a card is on the wall, and the room its left edge has on a wide screen */
+const CARD_WIDTH = 272;
+const WIDE_ROOM = 928;
+
+/** How many lines a text takes, going to the next one between words */
+function linesOf(text: string, perLine: number) {
+  let lines = 0;
+  for (const paragraph of text.split('\n')) {
+    lines++;
+    let used = 0;
+    for (const { length } of paragraph.split(' ')) {
+      if (used > 0 && used + 1 + length > perLine) {
+        lines++;
+        used = 0;
+      }
+      used += (used > 0 ? 1 : 0) + length;
+      // A word longer than the line is broken
+      lines += Math.max(0, Math.ceil(used / perLine) - 1);
+      used = used > perLine ? used % perLine : used;
+    }
   }
-  const rest = cards.filter((card) => card.id !== id && card.id !== other && card.x === undefined);
-  return [{ id, ...mine }, { id: other, ...theirs }, ...rest.map((card) => ({ id: card.id, ...places.get(card.id)! }))];
+  return lines;
+}
+
+/** About how tall a card is on the wall, for a screen where it cannot be measured. Rather too much than too little */
+export function guessedHeight(card: CardItem) {
+  if (card.text !== undefined) return 60 + linesOf(card.text, 14) * 27;
+  return 100 + (card.thumbnail ? 170 : 0) + linesOf(card.name, 7) * 24;
+}
+
+/**
+ * Two neighbours of the list change places: how a wall is put in order on narrow screens. Gives the places to save:
+ * whatever would be covered on a wide screen goes further down, always in the order of the list.
+ */
+export function swapped(cards: CardItem[], id: string, other: string): Placed[] {
+  const heights = new Map(cards.map((card) => [card.id, guessedHeight(card)]));
+  const places = placesOf(cards, 2, (cardId) => heights.get(cardId)!);
+  const [mine, theirs] = [places.get(id)!, places.get(other)!];
+  places.set(id, theirs).set(other, mine);
+  const list = inReadingOrder(cards);
+  const [from, to] = [id, other].map((cardId) => list.findIndex((card) => card.id === cardId)) as [number, number];
+  [list[from], list[to]] = [list[to]!, list[from]!];
+
+  const settled: Placed[] = [];
+  /** Only these make room: cards that someone left one over another stay so */
+  const changed = new Set([id, other, ...cards.filter((card) => card.x === undefined).map((card) => card.id)]);
+  for (const card of list) {
+    const place = { id: card.id, ...places.get(card.id)! };
+    const previous = settled.at(-1);
+    if (previous && (place.y < previous.y || (place.y === previous.y && place.x <= previous.x))) {
+      place.y = previous.y + (place.x > previous.x ? 0 : 1);
+      changed.add(card.id);
+    }
+    const covered = () =>
+      settled.find(
+        (above) =>
+          (changed.has(above.id) || changed.has(card.id)) &&
+          (Math.abs(above.x - place.x) * WIDE_ROOM) / MAX_X < CARD_WIDTH &&
+          place.y < above.y + heights.get(above.id)! + GAP &&
+          above.y < place.y + heights.get(card.id)! + GAP,
+      );
+    for (let above = covered(); above; above = covered()) {
+      place.y = above.y + heights.get(above.id)! + GAP;
+      changed.add(card.id);
+    }
+    place.y = clamp(place.y, MAX_Y);
+    settled.push(place);
+  }
+  return settled.filter((place) => changed.has(place.id));
 }
 
 /**

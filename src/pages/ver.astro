@@ -1,0 +1,77 @@
+---
+/*
+ * What the secret link of a board shows (ML-13): /ver/#<token>, without an account and only to look. The token goes
+ * after the «#», which the browser does not send with the page, so it is in no access log of the web. Drawn in the
+ * browser (scripts/shared.ts).
+ */
+import Base from '../layouts/Base.astro';
+import Card, { type Kind } from '../components/Card.astro';
+import Label from '../components/Label.astro';
+import Presenter from '../components/Presenter.astro';
+import Viewer from '../components/Viewer.astro';
+import '../styles/board.css';
+
+const kinds: Kind[] = ['book', 'cards', 'video', 'music', 'sheet', 'game', 'image', 'link', 'file', 'note'];
+const labels = [
+  { color: 'yellow', tape: 'red' },
+  { color: 'green', tape: 'blue' },
+  { color: 'pink', tape: 'yellow' },
+] as const;
+---
+
+<Base title="Tablero compartido" description="Un tablero de Milaula." unlisted>
+  <div class="board-head paper">
+    <h1 id="board-name" class="hand">Cargando…</h1>
+    <dgonmej-ui-button id="present" hidden>Presentar</dgonmej-ui-button>
+  </div>
+
+  <p id="status" class="status paper" role="status" hidden></p>
+  <div id="columns" class="columns"></div>
+
+  {kinds.map((kind) => (
+    <template data-card={kind}>
+      <Card kind={kind} title="" detail="" href="#" editable />
+    </template>
+  ))}
+  {labels.map((label, i) => (
+    <template data-label={i}>
+      <Label color={label.color} tape={label.tape}>{''}</Label>
+    </template>
+  ))}
+  <Viewer />
+  <Presenter />
+</Base>
+
+<script>
+  import '../scripts/shared.ts';
+</script>
+
+<style>
+  .board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2) var(--ui-space-5);
+    width: fit-content;
+    max-width: 100%;
+    margin-bottom: var(--ui-space-8);
+    padding: var(--ui-space-3) var(--ui-space-5);
+    transform: rotate(0.6deg);
+  }
+  h1 {
+    font-size: clamp(2rem, 6vw, 2.75rem);
+    overflow-wrap: anywhere;
+  }
+  #present[hidden] {
+    display: none;
+  }
+  .status {
+    max-width: 36rem;
+    margin: 0;
+    padding: var(--ui-space-4) var(--ui-space-5);
+  }
+  .status.is-error {
+    background: var(--ml-note-pink);
+    color: var(--ml-red-ink);
+  }
+</style>

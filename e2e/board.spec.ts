@@ -478,6 +478,8 @@ test('a card is moved from its menu: up, down and to another section, saying whe
 async function drag(page: Page, cardId: string, to: { x: number; y: number }) {
   const handle = page.locator(`[data-id="${cardId}"] .handle`);
   await handle.scrollIntoViewIfNeeded();
+  // A menu that is closing may still be over it
+  await handle.click({ trial: true });
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -691,6 +693,47 @@ test('on a phone the wall is an ordered list, moved from the menu', async ({ pag
   await page.reload();
   await expect(names).toHaveText(['La ardilla', 'El erizo', 'Sonidos']);
   expect(await overflow(page)).toBe(0);
+});
+
+test('a wall put in order on a phone has no card over another on a computer', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const state = await fakeApi(page);
+  state.layout = 'wall';
+  const long = 'Mañana traed una hoja seca, unas tijeras y una caja de zapatos. '.repeat(12);
+  state.sections[0]!.cards.push(
+    { id: 'l1', ...noteCard(long, 'yellow') },
+    { id: 'l2', ...noteCard('Corta', null) },
+    { id: 'l3', ...noteCard(`${long}\n\n${long}`, null) },
+    { id: 'l4', name: 'Una ficha con un nombre bastante largo para la tarjeta del muro.pdf', size: 900, mimeType: 'application/pdf', thumbnail: 'https://thumbs.test/l4' },
+    { id: 'l5', ...noteCard('Otra', null) },
+  );
+  await openBoard(page);
+  const ids = () => page.locator('#columns > .card').evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.id));
+  await expect.poll(ids).toEqual(['f1', 'f2', 'f3', 'l1', 'l2', 'l3', 'l4', 'l5']);
+  await choose(page, 'Opciones de «El erizo»', 'Bajar');
+  await expect.poll(ids).toEqual(['f2', 'f1', 'f3', 'l1', 'l2', 'l3', 'l4', 'l5']);
+  // Now that all have a place: a tall one goes where a short one was
+  await page.locator('[data-id="l3"] .options').click();
+  await page.getByRole('menuitem', { name: 'Subir' }).click();
+  await expect.poll(ids).toEqual(['f2', 'f1', 'f3', 'l1', 'l3', 'l2', 'l4', 'l5']);
+
+  const covered = () =>
+    page.locator('#columns > .card').evaluateAll((cards) => {
+      const boxes = cards.map((card) => {
+        const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h } = card as HTMLElement;
+        return { id: (card as HTMLElement).dataset.id, x, y, w, h };
+      });
+      return boxes.flatMap((a, i) =>
+        boxes.slice(i + 1).filter((b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).map((b) => `${a.id} ${b.id}`),
+      );
+    });
+  for (const width of [768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    await expect(page.locator('#columns > .card')).toHaveCount(8);
+    await page.evaluate(() => Promise.all([...document.querySelectorAll<HTMLElement & { updateComplete?: Promise<unknown> }>('#columns dgonmej-ui-button')].map((part) => part.updateComplete)));
+    expect(await covered()).toEqual([]);
+  }
 });
 
 test('nothing sticks out of the wall from 320 to 1280 px', async ({ page }) => {

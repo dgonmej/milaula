@@ -1,0 +1,73 @@
+/*
+ * How the cards of a board are laid out, in columns or on the wall: for the board (/tablero/) and for what its secret
+ * link shows (/ver/). Both fill #columns from the browser.
+ */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-8);
+}
+.columns .column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-5);
+}
+.columns .cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-5);
+}
+/* Without cards it takes no room, not even that of the gap */
+.columns .cards:empty {
+  margin-bottom: calc(var(--ui-space-5) * -1);
+}
+.columns .column-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+}
+.columns .column-head .label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 48rem) {
+  .columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 64rem) {
+  .columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--ui-space-8) 2.5rem;
+  }
+}
+/* The wall: on narrow screens a list; on the rest, each card where it has been left (--x from 0 to 1000, --y) */
+.columns.is-wall {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-5);
+}
+@media (min-width: 48rem) {
+  .columns.is-wall {
+    display: block;
+    position: relative;
+  }
+  .columns.is-wall > .card {
+    --card-width: 17rem;
+    position: absolute;
+    top: var(--y);
+    left: calc((100% - var(--card-width)) * var(--x) / 1000);
+    width: var(--card-width);
+  }
+  /* The one in use, above its neighbours, with its menu */
+  .columns.is-wall > .card:hover,
+  .columns.is-wall > .card:focus-within {
+    z-index: 2;
+  }
+  .columns.is-wall > .card:has(dgonmej-ui-menu[open]) {
+    z-index: 3;
+  }
+  .columns.is-wall > .card.is-dragged {
+    z-index: 4;
+  }
+}

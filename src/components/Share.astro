@@ -1,0 +1,93 @@
+---
+/* The secret link of a board and its QR (src/lib/share.ts fills it in). */
+---
+
+<dialog id="share" class="share" aria-labelledby="share-title">
+  <h2 id="share-title" tabindex="-1">Compartir tablero</h2>
+  <p>Quien tenga el enlace puede ver este tablero y sus archivos, sin cuenta. No puede cambiar nada. No caduca.</p>
+  <p id="share-status" role="status"></p>
+  <div id="share-link" class="link" hidden>
+    <label for="share-address">Enlace</label>
+    <input id="share-address" type="text" readonly />
+    <dgonmej-ui-button id="share-copy">Copiar enlace</dgonmej-ui-button>
+    <div id="share-qr" class="qr" role="img" aria-label="Código QR del enlace"></div>
+  </div>
+  <div class="actions">
+    <dgonmej-ui-button id="share-create" hidden>Crear enlace</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-change" variant="secondary" hidden>Cambiar enlace</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-cancel" variant="danger" hidden>Anular enlace</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-close" variant="secondary">Cerrar</dgonmej-ui-button>
+  </div>
+</dialog>
+
+<style>
+  .share {
+    box-sizing: border-box;
+    width: min(30rem, calc(100vw - 2 * var(--ui-space-3)));
+    max-height: calc(100dvh - 2 * var(--ui-space-3));
+    margin: auto;
+    padding: var(--ui-space-5);
+    overflow: auto;
+    color: var(--ml-ink);
+    background: var(--ml-paper);
+    border: 0;
+    box-shadow: var(--ml-shadow-paper);
+  }
+  .share::backdrop {
+    background: rgb(43 33 24 / 0.6);
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  h2:focus {
+    outline: none;
+  }
+  #share-status:empty {
+    margin: 0;
+  }
+  .link {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--ui-space-3);
+  }
+  .link[hidden] {
+    display: none;
+  }
+  label {
+    font-weight: 600;
+  }
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 var(--ui-space-3);
+    font: inherit;
+    color: inherit;
+    background: var(--ml-note-cream);
+    border: 1px solid var(--ml-ink-soft);
+  }
+  .qr {
+    align-self: center;
+    /* Small enough on a low screen for the buttons below to be seen */
+    width: min(100%, 18rem, 34dvh);
+    background: #ffffff;
+  }
+  .qr :global(svg) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ui-space-2);
+    margin-top: var(--ui-space-5);
+  }
+  .actions > :global([hidden]) {
+    display: none;
+  }
+</style>
