@@ -16,6 +16,7 @@ import {
   type CardColor,
   type CardItem,
 } from '../lib/api.ts';
+import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { enqueue } from '../lib/upload-queue.ts';
@@ -322,6 +323,40 @@ async function remove(heading: string, description: string, action: string, path
   await refreshOrSay();
   // What had the focus is gone
   nameEl.focus();
+}
+
+let duplicating = false;
+
+/** Says how the copy goes, above the board; it takes long, so nothing else has to wait for it */
+async function duplicate() {
+  if (duplicating) return;
+  let copyId = '';
+  const started = await ask({
+    heading: 'Duplicar tablero',
+    description: `Se creará «Copia de ${board.name}» con las mismas tarjetas, colores y orden. El original no cambia.`,
+    action: 'Duplicar',
+    run: async () => {
+      copyId = await startCopy(id);
+    },
+  });
+  if (!started) return;
+  duplicating = true;
+  const notice = find('#copy-notice');
+  notice.classList.remove('is-error');
+  notice.textContent = 'Duplicando el tablero… Puede tardar un poco.';
+  notice.hidden = false;
+  try {
+    const copy = await copiedBoard(copyId);
+    const link = document.createElement('a');
+    link.href = `/tablero/?id=${encodeURIComponent(copy)}`;
+    link.textContent = 'Abrir la copia';
+    notice.replaceChildren('La copia ya está lista.', link);
+  } catch (error) {
+    notice.textContent = messageOf(error);
+    notice.classList.add('is-error');
+  } finally {
+    duplicating = false;
+  }
 }
 
 /* ---------- Drawing ---------- */
@@ -672,13 +707,15 @@ try {
     rename: () => rename('Cambiar nombre del tablero', boardPath(id), board.name),
     wall: () => changeLayout('wall'),
     columns: () => changeLayout('columns'),
-    open: () => window.open(board.webUrl, '_blank', 'noopener'),
+    duplicate,
+    open:() => window.open(board.webUrl, '_blank', 'noopener'),
   });
   drawMenus = () => {
     addMenu.items = [...(isWall() ? [] : [{ value: 'section', label: 'Nueva sección', icon: 'plus' }]), ...ADD_ITEMS];
     optionsMenu.items = [
       { value: 'rename', label: 'Cambiar nombre' },
-      isWall() ? { value: 'columns', label: 'Ver en columnas' } : { value: 'wall', label: 'Ver como muro' },
+      { value: 'duplicate', label: 'Duplicar tablero' },
+      isWall()? { value: 'columns', label: 'Ver en columnas' } : { value: 'wall', label: 'Ver como muro' },
       ...(board.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
     ];
   };
