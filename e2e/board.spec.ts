@@ -4,10 +4,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type Card = { id: string; name: string; size: number; mimeType?: string; webUrl?: string; thumbnail?: string; link?: string; text?: string; color?: string; x?: number; y?: number };
+type Card = { id: string; name: string; size: number; mimeType?: string; webUrl?: string; thumbnail?: string; link?: string; text?: string; color?: string; pictogram?: number; x?: number; y?: number };
 /** A note as the API gives it: its first line stands for a name */
 const noteCard = (text: string, color: string | null) => ({ name: text.split('\n')[0]!, size: 0, text, color: color ?? undefined });
-type Section = { id: string | null; name: string | null; cards: Card[] };
+type Section = { id: string | null; name: string | null; pictogram?: number; cards: Card[] };
 
 const PIXEL = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
@@ -51,6 +51,7 @@ async function fakeApi(page: Page) {
     /** Messages with which the next moves are refused */
     refusals: [] as string[],
     layout: 'columns',
+    easyRead: false,
     /** Changes when something does in OneDrive itself */
     version: 'v1',
     sections: [
@@ -111,14 +112,24 @@ async function fakeApi(page: Page) {
     if (path === '/boards/b1/version') return route.fulfill({ json: { version: state.version } });
     if (path === '/boards/b1' && method === 'GET') {
       return route.fulfill({
-        json: { id: 'b1', name: state.name, webUrl: 'https://onedrive.test/b1', version: state.version, layout: state.layout, sections: state.sections },
+        json: { id: 'b1', name: state.name, webUrl: 'https://onedrive.test/b1', version: state.version, layout: state.layout, easyRead: state.easyRead, sections: state.sections },
       });
     }
     if (path === '/boards/b1' && body.layout) {
       state.layout = body.layout;
       return route.fulfill({ json: {} });
     }
+    if (path === '/boards/b1' && body.easyRead !== undefined) {
+      state.easyRead = body.easyRead;
+      return route.fulfill({ json: {} });
+    }
     if (path === '/boards/b1') state.name = body.name;
+    if (path === '/pictograms') {
+      const q = new URL(request.url()).searchParams.get('q')!;
+      if (q === 'falla') return route.fulfill({ status: 502, json: { error: 'El buscador de pictogramas no responde.' } });
+      return route.fulfill({ json: { pictograms: q === 'nada' ? [] : [{ id: 11, name: 'erizo' }, { id: 12, name: 'animal' }] } });
+    }
+    if (path.startsWith('/pictograms/')) return route.fulfill({ body: PIXEL, contentType: 'image/png' });
     if (path === '/boards/b1/wall') {
       for (const { id, x, y } of body.cards) Object.assign(state.sections.flatMap((s) => s.cards).find((card) => card.id === id)!, { x, y });
       return route.fulfill({ status: 204 });
@@ -136,6 +147,12 @@ async function fakeApi(page: Page) {
     }
     if (path === '/boards/b1/notes') {
       return route.fulfill({ status: 201, json: { id: addCard(body.sectionId, noteCard(body.text, body.color)) } });
+    }
+    const [, given] = /\/(?:cards|sections)\/([^/]+)$/.exec(path) ?? [];
+    if (method === 'PATCH' && given && body.pictogram !== undefined) {
+      const all = state.sections.flatMap((s) => [s, ...s.cards]);
+      all.find(({ id }) => id === given)!.pictogram = body.pictogram ?? undefined;
+      return route.fulfill({ json: { id: given } });
     }
     const [, changed] = /\/cards\/([^/]+)$/.exec(path) ?? [];
     if (method === 'PATCH' && changed && body.name === undefined) {
@@ -874,4 +891,82 @@ test('a board deleted in OneDrive says so once, and stays on screen', async ({ p
   await expect.poll(() => reads).toBe(2);
   await expect(page.getByText('Este tablero no existe o se ha borrado.')).toHaveCount(1);
   await expect(page.locator('[data-id="f1"]')).toBeVisible();
+});
+
+test('a pictogram is searched and put on a card and on a section, and taken away', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  const credits = page.getByText('Sergio Palao');
+  await expect(credits).toBeHidden();
+
+  await choose(page, 'Opciones de «El erizo»', 'Pictograma…');
+  const dialog = page.getByRole('dialog', { name: 'Pictograma de «El erizo»' });
+  await expect(dialog.getByRole('button', { name: 'Quitar pictograma' })).toBeHidden();
+  const query = dialog.getByRole('textbox', { name: 'Buscar' });
+  await expect(query).toHaveValue('El erizo');
+  // The title is not sent anywhere until it is asked for
+  await expect(dialog.getByRole('listitem')).toHaveCount(0);
+  await query.fill('nada');
+  await query.press('Enter');
+  await expect(dialog.getByRole('status')).toContainText('No hay ninguno');
+  await query.fill('falla');
+  await dialog.getByRole('button', { name: 'Buscar' }).click();
+  await expect(dialog.getByRole('status')).toContainText('no responde');
+  await query.fill('erizo');
+  await query.press('Enter');
+  await expect(dialog.getByRole('status')).toContainText('Hay 2 pictogramas');
+  await dialog.getByRole('button', { name: 'erizo', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const card = page.getByRole('article').filter({ hasText: 'El erizo' });
+  await expect(card.locator('.pictogram')).toHaveAttribute('src', '/api/pictograms/11');
+  await expect(card.locator('> .icon')).toBeHidden();
+  await expect(credits).toBeVisible();
+
+  await choose(page, 'Opciones de la sección «Jugamos»', 'Pictograma…');
+  await page.getByRole('dialog').getByRole('button', { name: 'Buscar' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'animal' }).click();
+  await expect(column(page, 'Jugamos').locator('.label .pictogram')).toHaveAttribute('src', '/api/pictograms/12');
+
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(() => overflow(page)).toBe(0);
+  }
+
+  await choose(page, 'Opciones de «El erizo»', 'Pictograma…');
+  await page.getByRole('button', { name: 'Quitar pictograma' }).click();
+  await expect(card.locator('.pictogram')).toHaveCount(0);
+  await expect(card.locator('> .icon')).toBeVisible();
+  expect(state.calls).toEqual([
+    'PATCH /boards/b1/cards/f1 {"pictogram":11}',
+    'PATCH /boards/b1/sections/s2 {"pictogram":12}',
+    'PATCH /boards/b1/cards/f1 {"pictogram":null}',
+  ]);
+});
+
+test('on a phone held sideways the pictograms can be reached and pressed', async ({ page }) => {
+  const state = await fakeApi(page);
+  await page.setViewportSize({ width: 660, height: 330 });
+  await openBoard(page);
+  await choose(page, 'Opciones de «El erizo»', 'Pictograma…');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Buscar' }).click();
+  const found = dialog.getByRole('button', { name: 'animal' });
+  await found.scrollIntoViewIfNeeded();
+  await expect(found).toBeInViewport({ ratio: 1 });
+  await found.click();
+  await expect(dialog).toBeHidden();
+  expect(state.calls).toEqual(['PATCH /boards/b1/cards/f1 {"pictogram":12}']);
+});
+
+test('easy reading is put and taken from the options, and only the presentation changes here', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await choose(page, 'Opciones del tablero', 'Poner lectura fácil');
+  await expect(page.getByText('Lectura fácil puesta')).toBeVisible();
+  await expect(page.locator('#columns')).not.toHaveClass(/is-easy/);
+  await choose(page, 'Opciones del tablero', 'Presentar');
+  await expect(page.locator('#presenter')).toHaveClass(/is-easy/);
+  await page.keyboard.press('Escape');
+  await choose(page, 'Opciones del tablero', 'Quitar lectura fácil');
+  await expect.poll(() => state.easyRead).toBe(false);
 });

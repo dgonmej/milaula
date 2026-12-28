@@ -4,6 +4,7 @@
  */
 import { api, ApiError, messageOf, type Board, type CardItem } from '../lib/api.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { pictogramImage, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
 import { view } from '../lib/viewer.ts';
 import { inReadingOrder, layOut } from './wall.ts';
@@ -24,6 +25,8 @@ const tilts = [-1, 1.2, 0.8, -1.4, 1, -0.6];
 const token = location.hash.slice(1);
 const path = `/shared/${encodeURIComponent(token)}`;
 const fileUrl = (card: CardItem, what = 'content') => `/api${path}/cards/${encodeURIComponent(card.id)}/${what}`;
+
+const pictogramUrl = (id: number) => `/api${path}/pictograms/${id}`;
 
 const clone = (selector: string) =>
   find<HTMLTemplateElement>(selector).content.firstElementChild!.cloneNode(true) as HTMLElement;
@@ -61,6 +64,8 @@ function cardElement(card: CardItem, i: number) {
   }
   element.querySelector('p')!.textContent = note ? card.text! : page ? `Enlace a ${site(page)}` : `${what}, ${size(card.size)}`;
 
+  if (card.pictogram) element.querySelector('.text')!.before(pictogramImage(pictogramUrl(card.pictogram)));
+
   const thumb = element.querySelector<HTMLImageElement>('.thumb')!;
   if (card.thumbnail) {
     thumb.hidden = false;
@@ -70,7 +75,7 @@ function cardElement(card: CardItem, i: number) {
   return element;
 }
 
-function sectionElement(name: string, cards: HTMLElement[], s: number) {
+function sectionElement({ name, pictogram }: { name: string; pictogram?: number }, cards: HTMLElement[], s: number) {
   const column = document.createElement('section');
   column.className = 'column';
   column.setAttribute('aria-label', name);
@@ -79,6 +84,7 @@ function sectionElement(name: string, cards: HTMLElement[], s: number) {
   const label = clone(`template[data-label="${s % 3}"]`);
   label.style.setProperty('--tilt', `${s % 2 ? 1 : -1.2}deg`);
   label.querySelector('h2')!.textContent = name;
+  if (pictogram) label.append(pictogramImage(pictogramUrl(pictogram)));
   head.append(label);
   const list = document.createElement('div');
   list.className = 'cards';
@@ -92,6 +98,7 @@ function draw(board: SharedBoard) {
   nameEl.textContent = board.name;
   const sections = board.sections.map((section) => ({
     name: section.name ?? 'Para empezar',
+    pictogram: section.pictogram,
     cards: section.cards.map(({ thumbnail, ...card }): CardItem => ({
       ...card,
       thumbnail: thumbnail ? fileUrl(card as CardItem, 'thumbnail') : undefined,
@@ -100,9 +107,17 @@ function draw(board: SharedBoard) {
   const all = sections.flatMap((section) => section.cards);
   const wall = board.layout === 'wall';
   const ordered = wall ? inReadingOrder(all) : all;
+  const easyRead = Boolean(board.easyRead);
 
-  columns.classList.toggle('is-wall', wall);
-  if (wall) {
+  columns.classList.toggle('is-easy', easyRead);
+  columns.classList.toggle('is-wall', wall && !easyRead);
+  if (wall && easyRead) {
+    // One card under another, in the order the wall is read
+    const list = document.createElement('div');
+    list.className = 'cards';
+    list.append(...ordered.map(cardElement));
+    columns.replaceChildren(...(all.length > 0 ? [list] : []));
+  } else if (wall) {
     const elements = ordered.map(cardElement);
     columns.replaceChildren(...elements);
     layOut(columns, all);
@@ -112,15 +127,16 @@ function draw(board: SharedBoard) {
   } else {
     let i = 0;
     columns.replaceChildren(
-      ...sections.map((section, s) => sectionElement(section.name, section.cards.map((card) => cardElement(card, i++)), s)),
+      ...sections.map((section, s) => sectionElement(section, section.cards.map((card) => cardElement(card, i++)), s)),
     );
   }
 
+  showCredits([...(wall ? [] : sections), ...all].some(({ pictogram }) => pictogram));
   status.hidden = columns.childElementCount > 0;
   status.textContent = 'Este tablero está vacío.';
   const button = find('#present');
   button.hidden = all.length === 0;
-  button.addEventListener('ui-click', () => present(ordered, fileUrl));
+  button.addEventListener('ui-click', () => present(ordered, { file: fileUrl, pictogram: pictogramUrl, easyRead }));
 }
 
 // Another link opened in the same tab only changes what is after the «#»

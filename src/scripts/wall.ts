@@ -112,8 +112,10 @@ function linesOf(text: string, perLine: number) {
 
 /** About how tall a card is on the wall, for a screen where it cannot be measured. Rather too much than too little */
 export function guessedHeight(card: CardItem) {
-  if (card.text !== undefined) return 60 + linesOf(card.text, 14) * 27;
-  return 100 + (card.thumbnail ? 170 : 0) + linesOf(card.name, 7) * 24;
+  // With a pictogram, it goes above and the text has the whole width
+  const above = card.pictogram ? 112 : 0;
+  if (card.text !== undefined) return 60 + above + linesOf(card.text, above ? 20 : 14) * 27;
+  return 100 + above + (card.thumbnail ? 170 : 0) + linesOf(card.name, above ? 16 : 7) * 24;
 }
 
 /**

@@ -71,3 +71,86 @@
     z-index: 4;
   }
 }
+
+/* Pictograms (ML-06), always on white, as they were drawn for */
+.pictogram {
+  display: block;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #ffffff;
+}
+.columns .card .pictogram {
+  flex: none;
+  width: 96px;
+}
+/* Beside the menu, and the title below with the whole width: there is little on the wall */
+.columns:not(.is-easy) .card:has(.pictogram) .tools {
+  margin-inline-start: auto;
+}
+.columns:not(.is-easy) .card:has(.pictogram) .text {
+  flex-basis: 100%;
+  order: 1;
+}
+/* It says more than the icon of the kind of file */
+.columns .card:has(.pictogram) .icon {
+  display: none;
+}
+.columns .label:has(.pictogram) {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+.columns .label .pictogram {
+  flex: none;
+  width: 56px;
+}
+
+/* Easy reading, for the pupils: one thing under another, big, straight and apart, and without the data of the files */
+.columns.is-easy {
+  grid-template-columns: minmax(0, 44rem);
+  justify-content: center;
+  gap: 4rem;
+}
+.columns.is-easy .column,
+.columns.is-easy .cards {
+  gap: var(--ui-space-8);
+}
+.columns.is-easy .card,
+.columns.is-easy .label {
+  transform: none;
+}
+.columns.is-easy .card {
+  align-items: center;
+  gap: var(--ui-space-5);
+  padding: var(--ui-space-6) var(--ui-space-5);
+}
+.columns.is-easy .card h3 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+}
+.columns.is-easy .card:not(.note) p {
+  display: none;
+}
+.columns.is-easy .card.note p {
+  font-size: clamp(1.375rem, 4.5vw, 1.75rem);
+  line-height: 1.6;
+}
+.columns.is-easy .card .pictogram {
+  width: clamp(6rem, 28vw, 10rem);
+}
+.columns.is-easy .label h2 {
+  font-size: clamp(2.25rem, 8vw, 3rem);
+}
+.columns.is-easy .label .pictogram {
+  width: clamp(4.5rem, 20vw, 6rem);
+}
+/* On phones the words go below the picture, or the long ones would be broken */
+@media (max-width: 30rem) {
+  .columns .label:has(.pictogram) {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+  .columns.is-easy .card:has(.pictogram) .text {
+    flex-basis: 100%;
+  }
+}

@@ -11,6 +11,8 @@ import UserBar from '../components/UserBar.astro';
 import Viewer from '../components/Viewer.astro';
 import Presenter from '../components/Presenter.astro';
 import Share from '../components/Share.astro';
+import Pictograms from '../components/Pictograms.astro';
+import Credits from '../components/Credits.astro';
 import '../styles/board.css';
 
 const kinds: Kind[] = ['book', 'cards', 'video', 'music', 'sheet', 'game', 'image', 'link', 'file', 'note'];
@@ -35,6 +37,7 @@ const labels = [
   {/* How a duplication of the board goes */}
   <p id="copy-notice" class="status copy-notice paper" role="status" hidden></p>
   <div id="columns" class="columns"></div>
+  <Credits />
 
   {kinds.map((kind) => (
     <template data-card={kind}>
@@ -71,6 +74,7 @@ const labels = [
   <Viewer />
   <Presenter />
   <Share />
+  <Pictograms />
   <p id="announcer" class="announcer" aria-live="polite"></p>
   <dgonmej-ui-toast id="toast" placement="bottom"></dgonmej-ui-toast>
 </Base>

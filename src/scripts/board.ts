@@ -19,6 +19,7 @@ import {
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { choosePictogram, pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
 import { share } from '../lib/share.ts';
 import { enqueue } from '../lib/upload-queue.ts';
@@ -121,8 +122,8 @@ async function draw(focusOn?: string) {
 }
 
 /** What is seen of a board. The addresses of the previews are others on every reading, so only whether there is one */
-const seen = ({ name, layout, sections }: Board) =>
-  JSON.stringify({ name, layout, sections }, (key, value) => (key === 'thumbnail' ? Boolean(value) : value));
+const seen = ({ name, layout, easyRead, sections }: Board) =>
+  JSON.stringify({ name, layout, easyRead, sections }, (key, value) => (key === 'thumbnail' ? Boolean(value) : value));
 
 const CATCH_UP_MS = 15_000;
 let catchingUp = false;
@@ -308,6 +309,13 @@ async function chooseColor(card: CardItem, path: string) {
     },
   });
   if (done) await refreshOrSay(card.id);
+}
+
+async function changePictogram(name: string, current: number | undefined, path: string, itemId: string) {
+  const done = await choosePictogram(name, current, async (pictogram) => {
+    await send('PATCH', path, { pictogram });
+  });
+  if (done) await refreshOrSay(itemId);
 }
 
 async function addLink(sectionId: string | null) {
@@ -502,10 +510,21 @@ async function changeLayout(layout: 'columns' | 'wall') {
   }
 }
 
+async function changeEasyRead(easyRead: boolean) {
+  try {
+    await send('PATCH', boardPath(id), { easyRead });
+    await refresh();
+    toast.show(easyRead ? 'Lectura fácil puesta: se ve en el enlace y al presentar' : 'Lectura fácil quitada', { variant: 'success' });
+  } catch (error) {
+    toast.show(messageOf(error), { variant: 'danger' });
+  }
+}
+
 const contentUrl = (card: CardItem) => `/api${cardPath(id, card.id)}/content`;
 
 /** The cards in the order they are read: column by column, or from top to bottom of the wall */
-const presentBoard = () => present(isWall() ? inReadingOrder(allCards()) : allCards(), contentUrl);
+const presentBoard = () =>
+  present(isWall() ? inReadingOrder(allCards()) : allCards(), { file: contentUrl, pictogram: pictogramUrl, easyRead: board.easyRead });
 
 function cardElement(card: CardItem, moves: Moves) {
   const i = looks.get(card.id) ?? looks.size;
@@ -554,6 +573,8 @@ function cardElement(card: CardItem, moves: Moves) {
     thumb.src = card.thumbnail;
   }
 
+  if (card.pictogram) element.querySelector('.text')!.before(pictogramImage(pictogramUrl(card.pictogram)));
+
   const path = cardPath(id, card.id);
   element.querySelector('.tools')!.append(
     menu(
@@ -566,6 +587,7 @@ function cardElement(card: CardItem, moves: Moves) {
               { value: 'rename', label: 'Cambiar nombre' },
               { value: 'color', label: 'Color…' },
             ]),
+        { value: 'pictogram', label: 'Pictograma…' },
         ...moves.items,
         ...(card.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
         { separator: true },
@@ -575,6 +597,7 @@ function cardElement(card: CardItem, moves: Moves) {
         rename: () => rename('Cambiar nombre', path, name, card.id),
         edit: () => editNote(card, path),
         color: () => chooseColor(card, path),
+        pictogram: () => changePictogram(name, card.pictogram, path, card.id),
         ...moves.actions,
         open: () => window.open(card.webUrl, '_blank', 'noopener'),
         delete: () =>
@@ -606,6 +629,7 @@ function sectionElement(section: Section, s: number) {
   const label = clone(`template[data-label="${s % 3}"]`);
   label.style.setProperty('--tilt', `${s % 2 ? 1 : -1.2}deg`);
   label.querySelector('h2')!.textContent = title;
+  if (section.pictogram) label.append(pictogramImage(pictogramUrl(section.pictogram)));
   head.append(label);
   if (section.id) {
     head.dataset.id = section.id;
@@ -620,6 +644,7 @@ function sectionElement(section: Section, s: number) {
         `Opciones de la sección «${title}»`,
         [
           { value: 'rename', label: 'Cambiar nombre' },
+          { value: 'pictogram', label: 'Pictograma…' },
           { value: 'before', label: 'Mover antes', disabled: index === 0 },
           { value: 'after', label: 'Mover después', disabled: index === named.length - 1 },
           { separator: true },
@@ -627,6 +652,7 @@ function sectionElement(section: Section, s: number) {
         ],
         {
           rename: () => rename('Cambiar nombre de la sección', path, title, section.id!),
+          pictogram: () => changePictogram(title, section.pictogram, path, section.id!),
           before: () => moveSection(section, index - 1),
           after: () => moveSection(section, index + 1),
           delete: () => remove(`Borrar «${title}»`, 'La sección está vacía.', 'Borrar sección', path, 'Sección borrada'),
@@ -733,6 +759,7 @@ function render() {
   const empty = isWall() ? allCards().length === 0 : board.sections.length === 0;
   status.hidden = !empty;
   status.textContent = `Este tablero está vacío. Con «Añadir» puedes ${isWall() ? 'escribir una nota' : 'crear una sección'} o subir archivos.`;
+  showCredits([...(isWall() ? [] : board.sections), ...allCards()].some(({ pictogram }) => pictogram));
   drawMenus?.();
 }
 
@@ -755,6 +782,8 @@ try {
     rename: () => rename('Cambiar nombre del tablero', boardPath(id), board.name),
     wall: () => changeLayout('wall'),
     columns: () => changeLayout('columns'),
+    easy: () => changeEasyRead(true),
+    normal: () => changeEasyRead(false),
     duplicate,
     present: presentBoard,
     share: () => share(id),
@@ -768,6 +797,7 @@ try {
       { value: 'rename', label: 'Cambiar nombre' },
       { value: 'duplicate', label: 'Duplicar tablero' },
       isWall()? { value: 'columns', label: 'Ver en columnas' } : { value: 'wall', label: 'Ver como muro' },
+      board.easyRead ? { value: 'normal', label: 'Quitar lectura fácil' } : { value: 'easy', label: 'Poner lectura fácil' },
       ...(board.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
     ];
   };
