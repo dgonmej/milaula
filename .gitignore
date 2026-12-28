@@ -6,3 +6,6 @@ dist
 # Playwright
 test-results/
 playwright-report/
+
+# Copied from pdfjs-dist when building (astro.config.mjs)
+public/pdfjs/

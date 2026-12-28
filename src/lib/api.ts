@@ -13,6 +13,10 @@ export type CardItem = {
   mimeType?: string;
   modified?: string;
   webUrl?: string;
+  /** Temporary address of a preview made by OneDrive */
+  thumbnail?: string;
+  /** Only in links: where they go */
+  link?: string;
 };
 
 export type Board = {
@@ -46,6 +50,17 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (!res.ok) throw new ApiError(data?.error ?? 'Algo ha fallado. Inténtalo de nuevo.', res.status);
   return data as T;
 }
+
+/** The message for the user, whatever went wrong */
+export const messageOf = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'Algo ha fallado. Inténtalo de nuevo.';
+
+/** A request that changes something, with its data as JSON */
+export const send = <T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
+  api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+
+export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
+export const cardPath = (boardId: string, cardId: string) => `${boardPath(boardId)}/cards/${encodeURIComponent(cardId)}`;
 
 /**
  * Only addresses of this site, so «volver» cannot send anyone elsewhere. Parsed as the browser does (it drops tabs

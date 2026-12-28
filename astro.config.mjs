@@ -1,4 +1,5 @@
 import { defineConfig } from 'astro/config';
+import { cpSync } from 'node:fs';
 import { Readable } from 'node:stream';
 
 // milaula.dgonmej.com: static website; the data comes from milaula-api under /api/ (same address in production,
@@ -39,9 +40,29 @@ const first = (server) => () =>
   void setImmediate(() => server.middlewares.stack.unshift({ route: '', handle: proxyApi }));
 const apiProxy = { name: 'milaula-api-proxy', enforce: 'pre', configureServer: first, configurePreviewServer: first };
 
+/**
+ * What the PDF viewer loads on demand (scanned images, letters that the file does not carry), copied to public/pdfjs
+ * from the package (not versioned). Without the engine that runs scripts inside a PDF: it is never turned on.
+ */
+const pdfAssets = {
+  name: 'milaula-pdf-assets',
+  hooks: {
+    'astro:config:setup': ({ command }) => {
+      if (command !== 'dev' && command !== 'build') return;
+      for (const folder of ['wasm', 'cmaps', 'standard_fonts']) {
+        cpSync(`node_modules/pdfjs-dist/${folder}`, `public/pdfjs/${folder}`, {
+          recursive: true,
+          filter: (path) => !path.includes('quickjs-eval'),
+        });
+      }
+    },
+  },
+};
+
 export default defineConfig({
   site: 'https://milaula.dgonmej.com',
   trailingSlash: 'always',
   devToolbar: { enabled: false },
+  integrations: [pdfAssets],
   vite: { plugins: [apiProxy] },
 });
