@@ -51,6 +51,8 @@ async function fakeApi(page: Page) {
     /** Messages with which the next moves are refused */
     refusals: [] as string[],
     layout: 'columns',
+    /** Changes when something does in OneDrive itself */
+    version: 'v1',
     sections: [
       {
         id: 's1',
@@ -106,9 +108,10 @@ async function fakeApi(page: Page) {
       state.sections = [];
       return route.fulfill({ status: 201, json: { id: 'b1', name: body.name } });
     }
+    if (path === '/boards/b1/version') return route.fulfill({ json: { version: state.version } });
     if (path === '/boards/b1' && method === 'GET') {
       return route.fulfill({
-        json: { id: 'b1', name: state.name, webUrl: 'https://onedrive.test/b1', layout: state.layout, sections: state.sections },
+        json: { id: 'b1', name: state.name, webUrl: 'https://onedrive.test/b1', version: state.version, layout: state.layout, sections: state.sections },
       });
     }
     if (path === '/boards/b1' && body.layout) {
@@ -794,4 +797,81 @@ test('menus and dialogs stay on paper with the system in dark mode', async ({ pa
   await page.getByRole('menuitem', { name: 'Cambiar nombre' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   expect(await look('dgonmej-ui-dialog dialog')).toEqual({ backgroundColor: PAPER, color: INK });
+});
+
+/** As when coming back to the tab: the page asks at once whether there is something new */
+const comeBack = async (page: Page) => {
+  const answered = page.waitForResponse('**/api/boards/b1/version');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await answered;
+};
+
+test('what changes in OneDrive appears by itself, keeping the focus', async ({ page }) => {
+  await page.clock.install();
+  const state = await fakeApi(page);
+  await openBoard(page);
+  const link = page.locator('[data-id="f1"] .open');
+  await link.focus();
+  state.sections[0]!.cards.push({ id: 'o1', name: 'Traída de OneDrive.pdf', size: 10, mimeType: 'application/pdf' });
+  state.version = 'v2';
+  await page.clock.runFor(16_000);
+  await expect(column(page, 'Leemos').getByText('Traída de OneDrive')).toBeVisible();
+  await expect(page.locator('#announcer')).toHaveText('El tablero se ha actualizado');
+  await expect(link).toBeFocused();
+});
+
+test('without anything new to see, the board is neither read nor drawn again', async ({ page }) => {
+  const state = await fakeApi(page);
+  let reads = 0;
+  page.on('request', (request) => request.url().endsWith('/api/boards/b1') && reads++);
+  await openBoard(page);
+  await page.locator('[data-id="f1"]').evaluate((card) => (card.dataset.same = 'yes'));
+  await comeBack(page);
+  expect(reads).toBe(1);
+  // Another version, but only the addresses of the previews are others
+  state.version = 'v2';
+  state.sections[0]!.cards[0]!.thumbnail = 'https://thumbs.test/f1-again';
+  await comeBack(page);
+  await expect.poll(() => reads).toBe(2);
+  await comeBack(page);
+  expect(reads).toBe(2);
+  await expect(page.locator('[data-id="f1"]')).toHaveAttribute('data-same', 'yes');
+});
+
+test('what changes in OneDrive waits while a dialog or a menu is open', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await page.locator('[data-id="f1"] .options').click();
+  state.sections[0]!.cards.pop();
+  state.version = 'v2';
+  await comeBack(page);
+  await page.waitForTimeout(400);
+  await expect(page.locator('[data-id="f3"]')).toHaveCount(1);
+  await page.getByRole('menuitem', { name: 'Cambiar nombre' }).click();
+  await page.getByRole('textbox', { name: 'Nombre' }).fill('A medias');
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForTimeout(400);
+  await expect(page.locator('[data-id="f3"]')).toHaveCount(1);
+  await expect(page.getByRole('textbox', { name: 'Nombre' })).toHaveValue('A medias');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await comeBack(page);
+  await expect(page.locator('[data-id="f3"]')).toHaveCount(0);
+});
+
+test('a board deleted in OneDrive says so once, and stays on screen', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  let reads = 0;
+  await page.route('**/api/boards/b1', (route) => {
+    reads++;
+    return route.fulfill({ status: 404, json: { error: 'Este tablero no existe o se ha borrado.' } });
+  });
+  state.version = 'v2';
+  await comeBack(page);
+  await expect(page.getByText('Este tablero no existe o se ha borrado.')).toHaveCount(1);
+  await comeBack(page);
+  await expect.poll(() => reads).toBe(2);
+  await expect(page.getByText('Este tablero no existe o se ha borrado.')).toHaveCount(1);
+  await expect(page.locator('[data-id="f1"]')).toBeVisible();
 });
