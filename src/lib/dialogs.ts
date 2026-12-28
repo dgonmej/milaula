@@ -10,6 +10,9 @@ type Field = {
   helper?: string;
   /** With these, it is a list to choose from */
   options?: { value: string; label: string }[];
+  /** A box for several lines */
+  multiline?: boolean;
+  maxlength?: string;
 };
 type Input = HTMLElement & { value: string; error?: string; options?: Field['options'] };
 type Dialog = HTMLElement & { show(): void; close(value?: string): void };
@@ -33,8 +36,9 @@ export function ask({ heading, description, fields = [], action, danger = false,
     dialog.setAttribute('heading', heading);
     if (description) dialog.setAttribute('description', description);
 
-    const inputs = fields.map(({ options, ...field }) => {
-      const input = document.createElement(options ? 'dgonmej-ui-select' : 'dgonmej-ui-text-field') as Input;
+    const inputs = fields.map(({ options, multiline, ...field }) => {
+      const tag = options ? 'dgonmej-ui-select' : multiline ? 'dgonmej-ui-textarea' : 'dgonmej-ui-text-field';
+      const input = document.createElement(tag) as Input;
       for (const [name, value] of Object.entries(field)) if (value !== undefined && name !== 'value') input.setAttribute(name, value);
       if (options) input.options = options;
       input.value = field.value ?? '';
@@ -91,8 +95,8 @@ export function ask({ heading, description, fields = [], action, danger = false,
     };
     accept.addEventListener('ui-click', submit);
     body.addEventListener('keydown', (event) => {
-      // On a list, Enter may open it
-      if (event.key !== 'Enter' || event.isComposing || (event.target as Element).matches('dgonmej-ui-select')) return;
+      // On a list, Enter may open it; in a box of several lines, it starts another one
+      if (event.key !== 'Enter' || event.isComposing || (event.target as Element).matches('dgonmej-ui-select, dgonmej-ui-textarea')) return;
       event.preventDefault();
       submit();
     });
