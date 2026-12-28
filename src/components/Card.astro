@@ -2,6 +2,7 @@
 /*
  * A resource card: a sheet of paper pinned to the cork, with a coloured icon, a title and what it is.
  * With href, the whole card opens the resource (the link is the title; its ::after covers the card).
+ * With editable (the boards), it also has room for a preview and for its menu; the page's script fills them in.
  */
 import Pin from './Pin.astro';
 
@@ -15,9 +16,10 @@ interface Props {
   /** Small tilt in degrees, so the board looks pinned by hand */
   tilt?: number;
   href?: string;
+  editable?: boolean;
 }
 
-const { title, detail, kind, pin = 'red', tilt = 0, href } = Astro.props;
+const { title, detail, kind, pin = 'red', tilt = 0, href, editable = false } = Astro.props;
 
 // Background and stroke of each kind's icon (pairs with at least 4.5:1)
 const tones: Record<Kind, { bg: string; ink: string }> = {
@@ -36,6 +38,7 @@ const tone = tones[kind];
 
 <article class="card paper" style={`--tilt: ${tilt}deg; --icon-bg: ${tone.bg}; --icon-ink: ${tone.ink}`}>
   <Pin color={pin} />
+  {editable && <img class="thumb" alt="" loading="lazy" decoding="async" hidden />}
   <div class="icon">
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       {kind === 'book' && (<><path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0z" /><path d="M20 5c-3-1.5-5.5-1.5-8 0v14c2.5-1.5 5-1.5 8 0z" /></>)}
@@ -49,15 +52,17 @@ const tone = tones[kind];
       {kind === 'file' && (<><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v4h4" /></>)}
     </svg>
   </div>
-  <div>
+  <div class="text">
     <h3>{href ? <a class="open" href={href} target="_blank" rel="noopener">{title}</a> : title}</h3>
     <p>{detail}</p>
   </div>
+  {editable && <div class="tools"></div>}
 </article>
 
 <style>
   .card {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--ui-space-4);
     padding: var(--ui-space-5) var(--ui-space-4) var(--ui-space-4);
     transform: rotate(var(--tilt));
@@ -78,6 +83,28 @@ const tone = tones[kind];
     background: var(--icon-bg);
     color: var(--icon-ink);
   }
+  .text {
+    flex: 1;
+    min-width: 0;
+  }
+  .thumb {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    object-position: top;
+    background: var(--ml-note-cream);
+    box-shadow: 0 0 0 1px var(--ui-color-separator);
+  }
+  .thumb[hidden] {
+    display: none;
+  }
+  /* Above the title's ::after, which covers the whole sheet */
+  .tools {
+    position: relative;
+    z-index: 1;
+    margin: calc(var(--ui-space-2) * -1) calc(var(--ui-space-3) * -1) 0 calc(var(--ui-space-2) * -1);
+  }
   h3 {
     overflow-wrap: anywhere;
     font-size: 1.125rem;
@@ -85,8 +112,15 @@ const tone = tones[kind];
     line-height: 1.3;
   }
   .open {
+    padding: 0;
+    font: inherit;
+    text-align: left;
     color: inherit;
     text-decoration: none;
+    overflow-wrap: anywhere;
+    background: none;
+    border: 0;
+    cursor: pointer;
   }
   /* The whole sheet is the link's target, with the focus ring around the sheet */
   .open::after {

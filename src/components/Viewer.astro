@@ -1,0 +1,94 @@
+---
+/* Where a card's file is seen big: PDF, image, video or audio (src/lib/viewer.ts fills it in). */
+---
+
+<dialog id="viewer" class="viewer" aria-labelledby="viewer-title">
+  <header>
+    <h2 id="viewer-title"></h2>
+    <a id="viewer-open" target="_blank" rel="noopener">Abrir en OneDrive</a>
+    <dgonmej-ui-button id="viewer-close" variant="secondary">Cerrar</dgonmej-ui-button>
+  </header>
+  <p id="viewer-status" role="status" hidden></p>
+  <div id="viewer-content" class="content" tabindex="-1"></div>
+</dialog>
+
+<style>
+  .viewer {
+    box-sizing: border-box;
+    width: min(70rem, calc(100vw - 2 * var(--ui-space-3)));
+    max-width: none;
+    height: calc(100dvh - 2 * var(--ui-space-3));
+    max-height: none;
+    margin: auto;
+    padding: 0;
+    overflow: hidden;
+    color: var(--ml-ink);
+    background: var(--ml-paper);
+    border: 0;
+    box-shadow: var(--ml-shadow-paper);
+  }
+  .viewer[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .viewer::backdrop {
+    background: rgb(43 33 24 / 0.6);
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2);
+    padding: var(--ui-space-3) var(--ui-space-4);
+    border-bottom: 2px solid var(--ui-color-separator);
+  }
+  h2 {
+    flex: 1 1 12rem;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  header a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 600;
+  }
+  #viewer-status {
+    margin: 0;
+    padding: var(--ui-space-4);
+  }
+  .content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ui-space-4);
+    padding: var(--ui-space-4);
+    background: var(--ml-note-cream);
+  }
+  .content:focus {
+    outline: none;
+  }
+  .content :global(img),
+  .content :global(video) {
+    max-width: 100%;
+    max-height: 100%;
+    margin: auto;
+    object-fit: contain;
+  }
+  .content :global(audio) {
+    width: min(100%, 32rem);
+    margin: auto;
+  }
+  .content :global(canvas) {
+    flex: none;
+    width: min(100%, 56rem);
+    background: #ffffff;
+    box-shadow: var(--ml-shadow-label);
+  }
+</style>

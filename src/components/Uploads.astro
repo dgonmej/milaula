@@ -1,0 +1,60 @@
+---
+/* The files being uploaded, always in sight at the bottom (src/lib/upload-queue.ts fills it in). */
+---
+
+<section id="uploads" class="uploads paper" aria-label="Subidas" hidden>
+  <h2 class="hand">Subiendo archivos</h2>
+  <ul id="upload-list"></ul>
+  <template id="upload-tpl">
+    <li>
+      <dgonmej-ui-progress value="0" max="100" show-value></dgonmej-ui-progress>
+      <span class="name" hidden></span>
+      <dgonmej-ui-button class="stop" variant="ghost">Cancelar</dgonmej-ui-button>
+      <p class="problem" role="alert" hidden></p>
+    </li>
+  </template>
+</section>
+
+<style>
+  .uploads {
+    position: fixed;
+    right: max(var(--ui-space-4), env(safe-area-inset-right));
+    bottom: max(var(--ui-space-4), env(safe-area-inset-bottom));
+    z-index: 5;
+    width: min(24rem, calc(100vw - 2 * var(--ui-space-4)));
+    max-height: 50dvh;
+    overflow: auto;
+    padding: var(--ui-space-4);
+  }
+  .uploads[hidden] {
+    display: none;
+  }
+  h2 {
+    font-size: 1.5rem;
+  }
+  ul {
+    display: grid;
+    gap: var(--ui-space-3);
+    margin: var(--ui-space-2) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--ui-space-2);
+  }
+  .name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  .problem {
+    grid-column: 1 / -1;
+  }
+  .problem {
+    margin: 0;
+    color: var(--ml-red-ink);
+    font-size: var(--ui-font-size-subhead);
+  }
+</style>

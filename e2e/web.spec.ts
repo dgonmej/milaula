@@ -144,10 +144,10 @@ for (const width of WIDTHS)
     for (const name of ['Para empezar', 'Leemos', 'Jugamos']) {
       await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
     }
-    const card = page.getByRole('link', { name: 'El erizo que no quería dormir' });
-    await expect(card).toHaveAttribute('href', 'https://onedrive.live.com/f2');
+    await expect(page.getByRole('button', { name: 'El erizo que no quería dormir', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Plan de la unidad' })).toHaveAttribute('href', 'https://onedrive.live.com/f1');
     await expect(page.getByText('PDF, 2,3 MB')).toBeVisible();
-    await expect(page.getByText('Sin archivos todavía.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Añadir a «Jugamos»' })).toBeVisible();
     await expect(page.getByText('Maestra')).toBeVisible();
     const { excess, culprit } = await overflow(page);
     expect(excess, `overflows by ${excess} px because of ${culprit}`).toBe(0);

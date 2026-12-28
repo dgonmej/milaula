@@ -20,7 +20,8 @@
     "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource/schoolbell": "^5.3.1",
     "astro": "^7.5.3",
-    "dgonmej-ui": "^0.1.19"
+    "dgonmej-ui": "^0.1.19",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",

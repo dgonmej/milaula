@@ -1,13 +1,14 @@
 ---
 /*
- * One board (ML-02): /tablero/?id=<OneDrive folder id>. Loose files first, then a column per subfolder, each file a
- * card that opens it in OneDrive. Rendered in the browser from templates of Card and Label, so they keep their styles.
- * Order by name for now; ordering by hand, notes and previews come with ML-05.
+ * One board (ML-02, ML-05): /tablero/?id=<OneDrive folder id>. Loose files first, then a column per subfolder, each
+ * file a card. Drawn in the browser (scripts/board.ts) from templates of Card and Label, so they keep their styles.
  */
 import Base from '../layouts/Base.astro';
 import Card, { type Kind } from '../components/Card.astro';
 import Label from '../components/Label.astro';
+import Uploads from '../components/Uploads.astro';
 import UserBar from '../components/UserBar.astro';
+import Viewer from '../components/Viewer.astro';
 
 const kinds: Kind[] = ['book', 'cards', 'video', 'music', 'sheet', 'game', 'image', 'link', 'file'];
 const labels = [
@@ -23,7 +24,8 @@ const labels = [
   <p class="back"><a href="/tableros/">Volver a tus tableros</a></p>
 
   <div class="board-head paper">
-    <h1 id="board-name" class="hand">Cargando…</h1>
+    <h1 id="board-name" class="hand" tabindex="-1">Cargando…</h1>
+    <div id="board-options" class="board-options" hidden></div>
   </div>
 
   <p id="status" class="status paper" role="status" hidden></p>
@@ -31,7 +33,7 @@ const labels = [
 
   {kinds.map((kind) => (
     <template data-card={kind}>
-      <Card kind={kind} title="" detail="" href="#" />
+      <Card kind={kind} title="" detail="" href="#" editable />
     </template>
   ))}
   {labels.map((label, i) => (
@@ -39,103 +41,32 @@ const labels = [
       <Label color={label.color} tape={label.tape}>{''}</Label>
     </template>
   ))}
+  <template id="options-tpl">
+    <dgonmej-ui-menu placement="bottom-end">
+      <dgonmej-ui-button slot="trigger" class="options" variant="ghost" icon>
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+      </dgonmej-ui-button>
+    </dgonmej-ui-menu>
+  </template>
+  <template id="add-tpl">
+    <dgonmej-ui-menu class="add-menu">
+      <button slot="trigger" type="button" class="add">Añadir</button>
+    </dgonmej-ui-menu>
+  </template>
+  <template id="board-add-tpl">
+    <dgonmej-ui-menu>
+      <dgonmej-ui-button slot="trigger">Añadir</dgonmej-ui-button>
+    </dgonmej-ui-menu>
+  </template>
+
+  <input id="picker" type="file" multiple hidden />
+  <Uploads />
+  <Viewer />
+  <dgonmej-ui-toast id="toast" placement="bottom"></dgonmej-ui-toast>
 </Base>
 
 <script>
-  import { api, ApiError, requireUser, showUser, type Board, type CardItem } from '../lib/api.ts';
-
-  const nameEl = document.querySelector<HTMLElement>('#board-name')!;
-  const status = document.querySelector<HTMLElement>('#status')!;
-  const columns = document.querySelector<HTMLElement>('#columns')!;
-  const pins = ['red', 'blue', 'green', 'yellow'];
-  const tilts = [-1, 1.2, 0.8, -1.4, 1, -0.6];
-
-  function fail(message: string) {
-    status.textContent = message;
-    status.hidden = false;
-    status.classList.add('is-error');
-  }
-
-  const extension = (name: string) => name.split('.').pop()?.toLowerCase() ?? '';
-  const baseName = (name: string) => name.replace(/\.[^.]+$/, '') || name;
-
-  /** The card's icon and what it is, from the file type */
-  function describe(card: CardItem): { kind: string; what: string } {
-    const mime = card.mimeType ?? '';
-    const ext = extension(card.name);
-    if (mime === 'application/pdf' || ext === 'pdf') return { kind: 'book', what: 'PDF' };
-    if (mime.startsWith('image/')) return { kind: 'image', what: 'Imagen' };
-    if (mime.startsWith('video/')) return { kind: 'video', what: 'Vídeo' };
-    if (mime.startsWith('audio/')) return { kind: 'music', what: 'Audio' };
-    if (ext === 'url' || ext === 'webloc') return { kind: 'link', what: 'Enlace' };
-    if (['ppt', 'pptx', 'odp', 'key'].includes(ext)) return { kind: 'cards', what: 'Presentación' };
-    if (['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages'].includes(ext)) return { kind: 'sheet', what: 'Documento' };
-    if (['xls', 'xlsx', 'ods', 'csv', 'numbers'].includes(ext)) return { kind: 'sheet', what: 'Hoja de cálculo' };
-    if (['html', 'htm', 'sb3'].includes(ext)) return { kind: 'game', what: 'Actividad' };
-    return { kind: 'file', what: ext ? `Archivo .${ext}` : 'Archivo' };
-  }
-
-  function size(bytes: number) {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 ** 2) return `${Math.round(bytes / 1024)} KB`;
-    return `${(bytes / 1024 ** 2).toLocaleString('es-ES', { maximumFractionDigits: 1 })} MB`;
-  }
-
-  function clone(selector: string) {
-    const tpl = document.querySelector<HTMLTemplateElement>(selector)!;
-    return tpl.content.firstElementChild!.cloneNode(true) as HTMLElement;
-  }
-
-  function cardElement(card: CardItem, i: number) {
-    const { kind, what } = describe(card);
-    const el = clone(`template[data-card="${kind}"]`);
-    el.style.setProperty('--tilt', `${tilts[i % tilts.length]}deg`);
-    el.querySelector('.pin circle')?.setAttribute('fill', `var(--ml-${pins[i % pins.length]})`);
-    const link = el.querySelector<HTMLAnchorElement>('a')!;
-    link.textContent = baseName(card.name);
-    if (card.webUrl) link.href = card.webUrl;
-    else link.replaceWith(baseName(card.name));
-    el.querySelector('p')!.textContent = `${what}, ${size(card.size)}`;
-    return el;
-  }
-
-  function render(board: Board) {
-    document.title = `${board.name} | Milaula`;
-    nameEl.textContent = board.name;
-    let n = 0;
-    board.sections.forEach((section, s) => {
-      const column = document.createElement('section');
-      column.className = 'column';
-      const title = section.name ?? 'Para empezar';
-      column.setAttribute('aria-label', title);
-      const label = clone(`template[data-label="${s % 3}"]`);
-      label.style.setProperty('--tilt', `${s % 2 ? 1 : -1.2}deg`);
-      label.querySelector('h2')!.textContent = title;
-      column.append(label);
-      if (section.cards.length === 0) {
-        const empty = document.createElement('p');
-        empty.className = 'empty';
-        empty.textContent = 'Sin archivos todavía.';
-        column.append(empty);
-      }
-      for (const card of section.cards) column.append(cardElement(card, n++));
-      columns.append(column);
-    });
-    if (board.sections.length === 0) {
-      status.textContent = 'Este tablero está vacío. Añade archivos a su carpeta de OneDrive.';
-      status.hidden = false;
-    }
-  }
-
-  const id = new URLSearchParams(location.search).get('id');
-  try {
-    showUser(await requireUser());
-    if (!id) throw new ApiError('Falta el tablero que abrir.', 404);
-    render(await api<Board>(`/boards/${encodeURIComponent(id)}`));
-  } catch (error) {
-    nameEl.textContent = 'No se ha podido abrir';
-    fail(error instanceof ApiError ? error.message : 'No se ha podido cargar el tablero.');
-  }
+  import '../scripts/board.ts';
 </script>
 
 <style>
@@ -152,10 +83,26 @@ const labels = [
     font-weight: 600;
   }
   .board-head {
-    display: inline-block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--ui-space-2) var(--ui-space-5);
+    width: fit-content;
+    max-width: 100%;
     margin-bottom: var(--ui-space-8);
     padding: var(--ui-space-3) var(--ui-space-5);
     transform: rotate(0.6deg);
+  }
+  .board-options {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-1);
+  }
+  .board-options[hidden] {
+    display: none;
+  }
+  h1:focus {
+    outline: none;
   }
   h1 {
     font-size: clamp(2rem, 6vw, 2.75rem);
@@ -180,12 +127,41 @@ const labels = [
     flex-direction: column;
     gap: var(--ui-space-5);
   }
-  .columns :global(.empty) {
-    margin: 0;
-    padding: var(--ui-space-3) var(--ui-space-4);
-    background: rgb(255 253 246 / 0.75);
-    color: var(--ml-ink-soft);
-    font-size: var(--ui-font-size-subhead);
+  .columns :global(.column.is-target) {
+    outline: 3px dashed var(--ml-paper);
+    outline-offset: var(--ui-space-3);
+  }
+  .columns :global(.column-head) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-3);
+  }
+  .columns :global(.column-head .label) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .columns :global(.column-options) {
+    flex: none;
+    border-radius: var(--ui-radius-pill);
+    box-shadow: var(--ml-shadow-label);
+  }
+  .columns :global(.add-menu) {
+    display: block;
+  }
+  .columns :global(.add) {
+    width: 100%;
+    min-height: 48px;
+    font: inherit;
+    font-weight: 600;
+    color: var(--ml-blue-ink);
+    background: var(--ml-paper);
+    border: 2px dashed var(--ml-blue-ink);
+    cursor: pointer;
+    transition: transform var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  .columns :global(.add:active) {
+    transform: scale(0.97);
   }
   @media (min-width: 48rem) {
     .columns {

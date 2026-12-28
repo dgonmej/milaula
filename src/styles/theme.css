@@ -66,6 +66,12 @@
   --ui-shadow-sm: var(--ml-shadow-label);
   --ui-shadow-md: var(--ml-shadow-paper);
   --ui-shadow-lg: var(--ml-shadow-paper);
+  /* Menus are paper too: with the glass of dgonmej-ui, what is underneath makes them hard to read */
+  --ui-material-bg: var(--ml-paper);
+  --ui-material-bg-translucent: var(--ml-paper);
+  --ui-material-border: var(--ui-color-separator);
+  --ui-material-text: var(--ml-ink);
+  --ui-material-blur: none;
   color-scheme: light;
 }
 
@@ -73,6 +79,11 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+/* hidden always hides, also what has a display of its own (such as the dgonmej-ui components) */
+[hidden] {
+  display: none !important;
 }
 
 html {
@@ -122,6 +133,19 @@ a {
 .hand {
   font-family: var(--ml-font-hand);
   font-weight: 400;
+}
+
+/* Inside the dialogs made by lib/dialogs.ts */
+.dialog-fields {
+  display: grid;
+  gap: var(--ui-space-4);
+}
+
+.dialog-error {
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  color: var(--ml-red-ink);
+  background: var(--ml-note-pink);
 }
 
 @media (prefers-reduced-motion: reduce) {
