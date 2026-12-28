@@ -20,6 +20,7 @@ import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { enqueue } from '../lib/upload-queue.ts';
 import { view } from '../lib/viewer.ts';
+import { currentPlaces, dragOnWall, inReadingOrder, layOut, narrow, swapped, withPlace, type Place, type Placed } from './wall.ts';
 
 type Section = Board['sections'][number];
 type MenuItem = { value: string; label: string; icon?: string; destructive?: boolean; disabled?: boolean } | { separator: true };
@@ -328,14 +329,104 @@ async function remove(heading: string, description: string, action: string, path
 /** Each card keeps its pin and its tilt when it is moved */
 const looks = new Map<string, number>();
 
-function cardElement(card: CardItem, section: Section) {
-  const i = looks.get(card.id) ?? looks.size;
-  looks.set(card.id, i);
+/** What the menu of a card offers to move it, which depends on how the board is seen */
+type Moves = { items: MenuItem[]; actions: Record<string, () => unknown> };
+
+function columnMoves(card: CardItem, section: Section): Moves {
   const index = section.cards.indexOf(card);
   const places = [
     ...(section.id === null ? [] : [{ value: LOOSE_VALUE, label: LOOSE }]),
     ...board.sections.filter((other) => other.id && other !== section).map((other) => ({ value: other.id!, label: titleOf(other) })),
   ];
+  return {
+    items: [
+      { value: 'up', label: 'Subir', disabled: index === 0 },
+      { value: 'down', label: 'Bajar', disabled: index === section.cards.length - 1 },
+      { value: 'move', label: 'Mover a…', disabled: places.length === 0 },
+    ],
+    actions: {
+      up: () => moveCard(card, section.id, section.cards[index - 1]!.id),
+      down: () => moveCard(card, section.id, section.cards[index + 2]?.id ?? null),
+      move: () => chooseSection(card, places),
+    },
+  };
+}
+
+/* ---------- The wall ---------- */
+
+const allCards = () => board.sections.flatMap((section) => section.cards);
+const isWall = () => board.layout === 'wall';
+
+/** Saves places on the wall, seen at once like any move */
+function placeCards(places: Placed[], said: () => string) {
+  const apply = () => {
+    for (const { id: cardId, x, y } of places) Object.assign(allCards().find((card) => card.id === cardId) ?? {}, { x, y });
+    return said();
+  };
+  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], places[0]!.id);
+}
+
+const inList = (card: CardItem) => () => {
+  const list = inReadingOrder(allCards());
+  return `«${nameOf(card)}», ${list.findIndex((other) => other.id === card.id) + 1} de ${list.length}`;
+};
+
+/** Side and up and down steps of a move from the menu */
+const STEP_X = 125;
+const STEP_Y = 80;
+
+/** On a wide screen the card moves a step; in the list of a narrow one, it changes places with its neighbour */
+function wallMoves(card: CardItem, list: CardItem[]): Moves {
+  if (narrow.matches) {
+    const index = list.indexOf(card);
+    const swap = (other: number, down: boolean) =>
+      placeCards(swapped(columns, allCards(), card.id, list[other]!.id, down), inList(card));
+    return {
+      items: [
+        { value: 'up', label: 'Subir', disabled: index === 0 },
+        { value: 'down', label: 'Bajar', disabled: index === list.length - 1 },
+      ],
+      actions: { up: () => swap(index - 1, false), down: () => swap(index + 1, true) },
+    };
+  }
+  const step = (x: number, y: number, way: string) => () => {
+    const from = currentPlaces(columns, allCards()).get(card.id)!;
+    return putOnWall(card.id, { x: from.x + x, y: from.y + y }, `«${nameOf(card)}», movida ${way}`);
+  };
+  return {
+    items: [
+      { value: 'up', label: 'Mover arriba' },
+      { value: 'down', label: 'Mover abajo' },
+      { value: 'left', label: 'Mover a la izquierda' },
+      { value: 'right', label: 'Mover a la derecha' },
+    ],
+    actions: {
+      up: step(0, -STEP_Y, 'arriba'),
+      down: step(0, STEP_Y, 'abajo'),
+      left: step(-STEP_X, 0, 'a la izquierda'),
+      right: step(STEP_X, 0, 'a la derecha'),
+    },
+  };
+}
+
+function putOnWall(cardId: string, place: Place, said: string) {
+  return placeCards(withPlace(columns, allCards(), cardId, place), () => said);
+}
+
+async function changeLayout(layout: 'columns' | 'wall') {
+  try {
+    await moving;
+    await send('PATCH', boardPath(id), { layout });
+    await refresh();
+    announcer.textContent = layout === 'wall' ? 'El tablero se ve como muro' : 'El tablero se ve en columnas';
+  } catch (error) {
+    toast.show(messageOf(error), { variant: 'danger' });
+  }
+}
+
+function cardElement(card: CardItem, moves: Moves) {
+  const i = looks.get(card.id) ?? looks.size;
+  looks.set(card.id, i);
   const note = card.text !== undefined;
   const { kind, what, viewer } = note ? { kind: 'note', what: '', viewer: undefined } : describe(card);
   const name = nameOf(card);
@@ -392,9 +483,7 @@ function cardElement(card: CardItem, section: Section) {
               { value: 'rename', label: 'Cambiar nombre' },
               { value: 'color', label: 'Color…' },
             ]),
-        { value: 'up', label: 'Subir', disabled: index === 0 },
-        { value: 'down', label: 'Bajar', disabled: index === section.cards.length - 1 },
-        { value: 'move', label: 'Mover a…', disabled: places.length === 0 },
+        ...moves.items,
         ...(card.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
         { separator: true },
         { value: 'delete', label: 'Borrar', icon: 'trash', destructive: true },
@@ -403,9 +492,7 @@ function cardElement(card: CardItem, section: Section) {
         rename: () => rename('Cambiar nombre', path, name, card.id),
         edit: () => editNote(card, path),
         color: () => chooseColor(card, path),
-        up: () => moveCard(card, section.id, section.cards[index - 1]!.id),
-        down: () => moveCard(card, section.id, section.cards[index + 2]?.id ?? null),
-        move: () => chooseSection(card, places),
+        ...moves.actions,
         open: () => window.open(card.webUrl, '_blank', 'noopener'),
         delete: () =>
           remove(
@@ -469,7 +556,7 @@ function sectionElement(section: Section, s: number) {
   column.append(head);
   const cards = document.createElement('div');
   cards.className = 'cards';
-  cards.append(...section.cards.map((card) => cardElement(card, section)));
+  cards.append(...section.cards.map((card) => cardElement(card, columnMoves(card, section))));
   column.append(cards);
   sortables.push(sortable(cards));
 
@@ -522,8 +609,8 @@ const sortable = (list: HTMLElement) =>
   });
 
 /** Files dropped on a column from the computer */
-function acceptFiles(column: HTMLElement, sectionId: string | null) {
-  const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files');
+function acceptFiles(column: HTMLElement, sectionId: string | null, when = () => true) {
+  const hasFiles = (event: DragEvent) => when() && event.dataTransfer?.types.includes('Files');
   column.addEventListener('dragover', (event) => {
     if (!hasFiles(event)) return;
     event.preventDefault();
@@ -547,10 +634,31 @@ function render() {
   nameEl.textContent = board.name;
   for (const old of sortables) old.destroy();
   sortables = [];
-  columns.replaceChildren(...board.sections.map(sectionElement));
-  status.hidden = board.sections.length > 0;
-  status.textContent = 'Este tablero está vacío. Con «Añadir» puedes crear una sección o subir archivos.';
+  resized.disconnect();
+  columns.classList.toggle('is-wall', isWall());
+  if (isWall()) {
+    const list = inReadingOrder(allCards());
+    const elements = list.map((card) => cardElement(card, wallMoves(card, list)));
+    columns.replaceChildren(...elements);
+    layOut(columns, allCards());
+    // Cards get their height a moment later, and it changes with the width
+    for (const element of elements) resized.observe(element);
+  } else {
+    columns.style.height = '';
+    columns.replaceChildren(...board.sections.map(sectionElement));
+  }
+  const empty = isWall() ? allCards().length === 0 : board.sections.length === 0;
+  status.hidden = !empty;
+  status.textContent = `Este tablero está vacío. Con «Añadir» puedes ${isWall() ? 'escribir una nota' : 'crear una sección'} o subir archivos.`;
+  drawMenus?.();
 }
+
+const resized = new ResizeObserver(() => {
+  if (isWall() && !columns.classList.contains('is-sorting')) layOut(columns, allCards());
+});
+
+/** The menus of the whole board, which offer different things in columns and on the wall */
+let drawMenus: (() => void) | undefined;
 
 /* ---------- Start ---------- */
 
@@ -559,26 +667,35 @@ try {
   if (!id) throw new ApiError('Falta el tablero que abrir.', 404);
   await refresh();
   const options = find('#board-options');
-  options.append(
-    menu('#board-add-tpl', 'Añadir al tablero', [{ value: 'section', label: 'Nueva sección', icon: 'plus' }, ...ADD_ITEMS], {
-      section: addSection,
-      ...addActions(null),
-    }),
-    menu(
-      '#options-tpl',
-      'Opciones del tablero',
-      [
-        { value: 'rename', label: 'Cambiar nombre' },
-        ...(board!.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
-      ],
-      {
-        rename: () => rename('Cambiar nombre del tablero', boardPath(id), board.name),
-        open: () => window.open(board.webUrl, '_blank', 'noopener'),
-      },
-    ),
-  );
+  const addMenu = menu('#board-add-tpl', 'Añadir al tablero', [], { section: addSection, ...addActions(null) });
+  const optionsMenu = menu('#options-tpl', 'Opciones del tablero', [], {
+    rename: () => rename('Cambiar nombre del tablero', boardPath(id), board.name),
+    wall: () => changeLayout('wall'),
+    columns: () => changeLayout('columns'),
+    open: () => window.open(board.webUrl, '_blank', 'noopener'),
+  });
+  drawMenus = () => {
+    addMenu.items = [...(isWall() ? [] : [{ value: 'section', label: 'Nueva sección', icon: 'plus' }]), ...ADD_ITEMS];
+    optionsMenu.items = [
+      { value: 'rename', label: 'Cambiar nombre' },
+      isWall() ? { value: 'columns', label: 'Ver en columnas' } : { value: 'wall', label: 'Ver como muro' },
+      ...(board.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
+    ];
+  };
+  drawMenus();
+  options.append(addMenu, optionsMenu);
   labelTrigger(options, 'Opciones del tablero');
   options.hidden = false;
+  dragOnWall(columns, (cardId, place) => {
+    const card = allCards().find((other) => other.id === cardId)!;
+    putOnWall(cardId, place, `«${nameOf(card)}», colocada en el muro`);
+  });
+  // Files dropped anywhere on the wall go to the board itself
+  acceptFiles(columns, null, isWall);
+  narrow.addEventListener('change', async () => {
+    await nothingInUse();
+    await draw();
+  });
   // A file dropped outside a column would replace the page
   for (const type of ['dragover', 'drop']) addEventListener(type, (event) => event.preventDefault());
 } catch (error) {

@@ -20,6 +20,9 @@ export type CardItem = {
   /** Only in notes, which have no file: what is written */
   text?: string;
   color?: CardColor;
+  /** Place on the wall, if it has been given one: x from 0 to 1000 across, y in pixels */
+  x?: number;
+  y?: number;
 };
 
 export type CardColor = 'yellow' | 'blue' | 'green' | 'pink' | 'purple';
@@ -28,6 +31,8 @@ export type Board = {
   id: string;
   name: string;
   webUrl?: string;
+  /** Sections as columns, or free cards on a wall */
+  layout?: 'columns' | 'wall';
   sections: { id: string | null; name: string | null; cards: CardItem[] }[];
 };
 

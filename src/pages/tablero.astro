@@ -209,4 +209,39 @@ const labels = [
       gap: var(--ui-space-8) 2.5rem;
     }
   }
+  /* The wall: on narrow screens a list; on the rest, each card where it has been left (--x from 0 to 1000, --y) */
+  .columns.is-wall {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-space-5);
+  }
+  @media (min-width: 48rem) {
+    .columns.is-wall {
+      display: block;
+      position: relative;
+    }
+    .columns.is-wall > :global(.card) {
+      --card-width: 17rem;
+      position: absolute;
+      top: var(--y);
+      left: calc((100% - var(--card-width)) * var(--x) / 1000);
+      width: var(--card-width);
+    }
+    /* The one in use, above its neighbours, with its menu */
+    .columns.is-wall > :global(.card:hover),
+    .columns.is-wall > :global(.card:focus-within) {
+      z-index: 2;
+    }
+    .columns.is-wall > :global(.card:has(dgonmej-ui-menu[open])) {
+      z-index: 3;
+    }
+    .columns.is-wall > :global(.card.is-dragged) {
+      z-index: 4;
+    }
+  }
+  /* In the list there is nowhere to drag to */
+  @media (max-width: 47.99rem) {
+    .columns.is-wall :global(.handle) {
+      display: none;
+    }
+  }
 </style>
