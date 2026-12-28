@@ -4,7 +4,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type Card = { id: string; name: string; size: number; mimeType?: string; webUrl?: string; thumbnail?: string; link?: string; text?: string; color?: string };
+type Card = { id: string; name: string; size: number; mimeType?: string; webUrl?: string; thumbnail?: string; link?: string; text?: string; color?: string; x?: number; y?: number };
 /** A note as the API gives it: its first line stands for a name */
 const noteCard = (text: string, color: string | null) => ({ name: text.split('\n')[0]!, size: 0, text, color: color ?? undefined });
 type Section = { id: string | null; name: string | null; cards: Card[] };
@@ -50,6 +50,7 @@ async function fakeApi(page: Page) {
     failures: [] as number[],
     /** Messages with which the next moves are refused */
     refusals: [] as string[],
+    layout: 'columns',
     sections: [
       {
         id: 's1',
@@ -106,9 +107,19 @@ async function fakeApi(page: Page) {
       return route.fulfill({ status: 201, json: { id: 'b1', name: body.name } });
     }
     if (path === '/boards/b1' && method === 'GET') {
-      return route.fulfill({ json: { id: 'b1', name: state.name, webUrl: 'https://onedrive.test/b1', sections: state.sections } });
+      return route.fulfill({
+        json: { id: 'b1', name: state.name, webUrl: 'https://onedrive.test/b1', layout: state.layout, sections: state.sections },
+      });
+    }
+    if (path === '/boards/b1' && body.layout) {
+      state.layout = body.layout;
+      return route.fulfill({ json: {} });
     }
     if (path === '/boards/b1') state.name = body.name;
+    if (path === '/boards/b1/wall') {
+      for (const { id, x, y } of body.cards) Object.assign(state.sections.flatMap((s) => s.cards).find((card) => card.id === id)!, { x, y });
+      return route.fulfill({ status: 204 });
+    }
     if (path === '/boards/b1/sections') {
       state.sections.push({ id: 's9', name: body.name, cards: [] });
       return route.fulfill({ status: 201, json: { id: 's9' } });
@@ -594,6 +605,83 @@ test('a photo from the camera is uploaded like a file, with its date as name', a
   await (await chooser).setFiles({ name: 'image.jpg', mimeType: 'image/jpeg', buffer: PIXEL });
   await expect(column(page, 'Jugamos').locator('.card')).toHaveCount(1);
   expect(state.calls.find((call) => call.includes('/uploads'))).toMatch(/"name":"Foto \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.jpg"/);
+});
+
+const cardsIn = (state: Awaited<ReturnType<typeof fakeApi>>) => state.sections.flatMap((section) => section.cards);
+const placeOf = (state: Awaited<ReturnType<typeof fakeApi>>, id: string) => {
+  const card = cardsIn(state).find((other) => other.id === id)!;
+  return [card.x, card.y];
+};
+const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('a board becomes a wall, a card is dragged and keeps its place, and the columns come back as they were', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await choose(page, 'Opciones del tablero', 'Ver como muro');
+  await expect(page.locator('#columns > .card')).toHaveCount(3);
+  await expect(page.getByRole('region', { name: 'Leemos' })).toHaveCount(0);
+
+  const wall = (await page.locator('#columns').boundingBox())!;
+  await drag(page, 'f1', { x: wall.x + wall.width / 2, y: wall.y + 450 });
+  await expect(said(page)).toHaveText('«El erizo», colocada en el muro');
+  const [x, y] = placeOf(state, 'f1');
+  expect(x).toBeGreaterThan(0);
+  // The handle is below the preview: the top of the card is higher than the pointer
+  expect(y).toBeGreaterThan(200);
+  // The others are saved where they were seen, so that they stay there
+  expect(cardsIn(state).every((card) => card.x !== undefined && card.y !== undefined)).toBe(true);
+
+  const before = (await page.locator('[data-id="f1"]').boundingBox())!;
+  await page.reload();
+  await expect(page.locator('#columns > .card')).toHaveCount(3);
+  await expect.poll(async () => Math.abs((await page.locator('[data-id="f1"]').boundingBox())!.y - before.y)).toBeLessThan(6);
+
+  await choose(page, 'Opciones de «El erizo»', 'Mover a la derecha');
+  await expect(said(page)).toHaveText('«El erizo», movida a la derecha');
+  await expect(page.locator('[data-id="f1"] .options')).toBeFocused();
+  expect(placeOf(state, 'f1')).toEqual([Math.min(1000, x! + 125), y]);
+
+  await choose(page, 'Opciones del tablero', 'Ver en columnas');
+  await expect(titles(page, 'Leemos')).toHaveText(['El erizo', 'La ardilla', 'Sonidos']);
+  expect(state.calls.some((call) => call.includes('/move'))).toBe(false);
+});
+
+test('on a phone the wall is an ordered list, moved from the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  const state = await fakeApi(page);
+  state.layout = 'wall';
+  await openBoard(page);
+  const names = page.locator('#columns > .card h3');
+  await expect(names).toHaveText(['El erizo', 'La ardilla', 'Sonidos']);
+  await expect(page.locator('.handle').first()).toBeHidden();
+  await choose(page, 'Opciones de «El erizo»', 'Bajar');
+  await expect(names).toHaveText(['La ardilla', 'El erizo', 'Sonidos']);
+  await expect(said(page)).toHaveText('«El erizo», 2 de 3');
+  await expect(page.locator('[data-id="f1"] .options')).toBeFocused();
+  await page.reload();
+  await expect(names).toHaveText(['La ardilla', 'El erizo', 'Sonidos']);
+  expect(await overflow(page)).toBe(0);
+});
+
+test('nothing sticks out of the wall from 320 to 1280 px', async ({ page }) => {
+  const state = await fakeApi(page);
+  state.layout = 'wall';
+  Object.assign(cardsIn(state)[0]!, { x: 1000, y: 0 });
+  await openBoard(page);
+  for (const width of [320, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(() => overflow(page)).toBe(0);
+    // Between the list and the wall the board is drawn again: polled until it is done
+    await expect
+      .poll(() =>
+        page.locator('#columns > .card').evaluateAll((cards, limit) => {
+          const boxes = cards.map((card) => card.getBoundingClientRect());
+          return boxes.length === 3 && boxes.every((box) => box.left >= -4 && box.right <= limit + 4);
+        }, width),
+      )
+      .toBe(true);
+  }
 });
 
 test('leaving with moves on their way asks first', async ({ page }) => {
