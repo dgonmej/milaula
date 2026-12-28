@@ -395,12 +395,12 @@ const allCards = () => board.sections.flatMap((section) => section.cards);
 const isWall = () => board.layout === 'wall';
 
 /** Saves places on the wall, seen at once like any move */
-function placeCards(places: Placed[], said: () => string) {
+function placeCards(cardId: string, places: Placed[], said: () => string) {
   const apply = () => {
-    for (const { id: cardId, x, y } of places) Object.assign(allCards().find((card) => card.id === cardId) ?? {}, { x, y });
+    for (const { id: placed, x, y } of places) Object.assign(allCards().find((card) => card.id === placed) ?? {}, { x, y });
     return said();
   };
-  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], places[0]!.id);
+  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], cardId);
 }
 
 const inList = (card: CardItem) => () => {
@@ -416,14 +416,13 @@ const STEP_Y = 80;
 function wallMoves(card: CardItem, list: CardItem[]): Moves {
   if (narrow.matches) {
     const index = list.indexOf(card);
-    const swap = (other: number, down: boolean) =>
-      placeCards(swapped(columns, allCards(), card.id, list[other]!.id, down), inList(card));
+    const swap = (other: number) => placeCards(card.id, swapped(allCards(), card.id, list[other]!.id), inList(card));
     return {
       items: [
         { value: 'up', label: 'Subir', disabled: index === 0 },
         { value: 'down', label: 'Bajar', disabled: index === list.length - 1 },
       ],
-      actions: { up: () => swap(index - 1, false), down: () => swap(index + 1, true) },
+      actions: { up: () => swap(index - 1), down: () => swap(index + 1) },
     };
   }
   const step = (x: number, y: number, way: string) => () => {
@@ -447,7 +446,7 @@ function wallMoves(card: CardItem, list: CardItem[]): Moves {
 }
 
 function putOnWall(cardId: string, place: Place, said: string) {
-  return placeCards(withPlace(columns, allCards(), cardId, place), () => said);
+  return placeCards(cardId, withPlace(columns, allCards(), cardId, place), () => said);
 }
 
 async function changeLayout(layout: 'columns' | 'wall') {

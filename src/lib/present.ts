@@ -37,10 +37,13 @@ function show(next: number) {
   index = Math.min(Math.max(next, 0), cards.length - 1);
   const card = cards[index]!;
   const stage = element('-stage');
+  // What had the focus goes away with its card: the stage takes it, to scroll with the keyboard
+  const inside = stage.contains(document.activeElement);
   clean();
   clean = () => {};
   say('');
   stage.replaceChildren();
+  if (inside) stage.focus();
   stage.scrollTop = 0;
   element('-count').textContent = `${index + 1} de ${cards.length}`;
   const focused = document.activeElement;
@@ -90,7 +93,9 @@ function setUp(dialog: HTMLDialogElement) {
     clean = () => {};
     element('-stage').replaceChildren();
   });
-  dialog.addEventListener('keydown', (event) => {
+  // On the document: Safari leaves the focus out of the dialog when a button is pressed
+  document.addEventListener('keydown', (event) => {
+    if (!dialog.open) return;
     // On a video or a sound the arrows go back and forth inside it
     if ((event.target as Element).matches('video, audio')) return;
     const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[event.key];

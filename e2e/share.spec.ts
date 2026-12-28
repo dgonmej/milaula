@@ -83,6 +83,18 @@ test('presenting goes card by card with the keyboard, the buttons and the finger
   await page.keyboard.press('ArrowLeft');
   await expect(show).toContainText('3 de 4');
 
+  // The focus was on what goes away with its card: the arrows still work
+  await show.getByRole('link', { name: 'Abrir ejemplo.es' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(show).toContainText('4 de 4');
+  await page.keyboard.press('ArrowLeft');
+  await expect(show).toContainText('3 de 4');
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await page.keyboard.press('ArrowLeft');
+  await expect(show).toContainText('2 de 4');
+  await page.keyboard.press('ArrowRight');
+  await expect(show).toContainText('3 de 4');
+
   const swipe = (from: number, to: number) =>
     show.locator('#presenter-stage').evaluate(
       (stage, [start, end]) => {
@@ -132,7 +144,7 @@ test('a link is made, shown with its QR, copied, changed and cancelled', async (
         token = null;
         return route.fulfill({ status: 204 });
       }
-      if (method === 'POST') token = String(++made).repeat(43);
+      if (method === 'PUT' || (method === 'POST' && !token)) token = String(++made).repeat(43);
       return route.fulfill({ json: { shared: Boolean(token), token } });
     }
     return route.fulfill({ status: 404, json: {} });

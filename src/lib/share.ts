@@ -32,7 +32,10 @@ function paint({ shared, token }: Share) {
   if (shared && !token) say('El enlace funciona, pero no se puede volver a ver. Cámbialo para tener uno nuevo.');
 }
 
+/** If someone else has made it meanwhile, the API gives that one */
 async function create() {
+  const button = element<HTMLElement & { disabled: boolean }>('-create');
+  button.disabled = true;
   say('Creando el enlace…');
   try {
     const share = await send<Share>('POST', path);
@@ -40,6 +43,8 @@ async function create() {
     paint(share);
   } catch (error) {
     say(messageOf(error));
+  } finally {
+    button.disabled = false;
   }
 }
 
@@ -83,7 +88,7 @@ function setUp(dialog: HTMLDialogElement) {
       'Cambiar el enlace',
       'El enlace de ahora y su QR dejarán de funcionar. Tendrás que repartir el nuevo.',
       'Cambiar enlace',
-      () => send<Share>('POST', path),
+      () => send<Share>('PUT', path),
       'Enlace cambiado.',
     ),
   );
