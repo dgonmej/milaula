@@ -21,6 +21,8 @@ npm run dev                 # http://localhost:4350 (pasa /api/ a milaula-api en
 
 Las tarjetas y las secciones pueden llevar un pictograma de [ARASAAC](https://arasaac.org) (`src/lib/pictograms.ts`), que llega siempre por la API. Donde se ve alguno sale la cita que pide su licencia (CC BY-NC-SA, sin uso comercial). «Poner lectura fácil», en las opciones del tablero, cambia solo lo que ve el alumnado, el enlace secreto y la presentación: todo en una columna, más grande y sin los datos de los archivos.
 
+«Grabar audio», en «Añadir», graba con el micrófono hasta 5 minutos (`src/lib/recorder.ts` y `src/lib/recording.ts`) y lo sube como un archivo más: M4A o, si el navegador no sabe grabarlo, WAV. El permiso del micrófono (`Permissions-Policy`) y el `blob:` para escucharlo antes de añadirlo están en `deploy/security-milaula.conf`.
+
 El enlace se crea, se copia, se cambia y se anula desde las opciones del tablero («Compartir…»), con un QR dibujado en el navegador. «Presentar» (en el tablero y en el enlace) enseña las tarjetas una a una a pantalla completa: flechas, botones o deslizando el dedo.
 
 Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Las direcciones de OneDrive están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.

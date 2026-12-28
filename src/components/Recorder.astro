@@ -1,0 +1,92 @@
+---
+/* Recording an audio (src/lib/recorder.ts moves it). */
+---
+
+<dialog id="recorder" class="recorder" aria-labelledby="recorder-title">
+  <h2 id="recorder-title" tabindex="-1">Grabar audio</h2>
+  <p id="recorder-status" role="status"></p>
+  <p id="recorder-time" class="time" role="timer" hidden></p>
+  <div class="main">
+    <dgonmej-ui-button id="recorder-start" size="large">Empezar a grabar</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-stop" size="large" variant="danger" hidden>Parar</dgonmej-ui-button>
+  </div>
+  <div id="recorder-result" class="result" hidden>
+    <audio id="recorder-player" controls aria-label="Lo que has grabado"></audio>
+    <dgonmej-ui-text-field id="recorder-name" label="Título del audio" maxlength="100"></dgonmej-ui-text-field>
+  </div>
+  <div class="actions">
+    <dgonmej-ui-button id="recorder-close" variant="secondary">Cerrar</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-again" variant="secondary" hidden>Grabar otra vez</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-add" hidden>Añadir audio</dgonmej-ui-button>
+  </div>
+</dialog>
+
+<style>
+  .recorder {
+    width: min(28rem, calc(100vw - 2 * var(--ui-space-3)));
+    max-height: calc(100dvh - 2 * var(--ui-space-3));
+    margin: auto;
+    padding: var(--ui-space-5);
+    overflow: auto;
+    color: var(--ml-ink);
+    background: var(--ml-paper);
+    border: 0;
+    box-shadow: var(--ml-shadow-paper);
+  }
+  .recorder[open] {
+    display: grid;
+    gap: var(--ui-space-4);
+  }
+  .recorder::backdrop {
+    background: rgb(43 33 24 / 0.6);
+  }
+  .recorder [hidden] {
+    display: none;
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+  h2:focus {
+    outline: none;
+  }
+  p {
+    margin: 0;
+  }
+  .time {
+    font-size: 2rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .main {
+    display: grid;
+  }
+  .main:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+  .result {
+    display: grid;
+    gap: var(--ui-space-4);
+  }
+  audio {
+    width: 100%;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ui-space-2);
+  }
+  /* The whole width, and not only the button's own */
+  .main > :global(:not([hidden])) {
+    display: grid;
+  }
+  @media (max-width: 479px) {
+    .actions > :global(*) {
+      display: grid;
+      flex: 1 1 auto;
+    }
+  }
+</style>

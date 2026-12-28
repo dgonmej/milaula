@@ -21,8 +21,10 @@ import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { choosePictogram, pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
+import { recordAudio } from '../lib/recorder.ts';
 import { share } from '../lib/share.ts';
 import { enqueue } from '../lib/upload-queue.ts';
+import { uploadFile } from '../lib/upload.ts';
 import { view } from '../lib/viewer.ts';
 import { currentPlaces, dragOnWall, inReadingOrder, layOut, narrow, swapped, withPlace, type Place, type Placed } from './wall.ts';
 
@@ -266,6 +268,13 @@ function takePhoto(sectionId: string | null) {
     upload(sectionId, [new File([photo], `Foto ${day} ${time}${extension}`, { type: photo.type })]);
   };
   camera.click();
+}
+
+async function addAudio(sectionId: string | null) {
+  const done = await recordAudio((file, onProgress, signal) => uploadFile(id, sectionId, file, onProgress, signal));
+  if (!done) return;
+  toast.show('Audio añadido', { variant: 'success' });
+  await refreshOrSay();
 }
 
 const colorField = (color?: CardColor) => ({ name: 'color', label: 'Color', value: color ?? NO_COLOR, options: COLORS });
@@ -680,6 +689,7 @@ const ADD_ITEMS: MenuItem[] = [
   { value: 'note', label: 'Escribir nota' },
   { value: 'files', label: 'Subir archivos' },
   { value: 'photo', label: 'Hacer foto' },
+  { value: 'audio', label: 'Grabar audio' },
   { value: 'link', label: 'Pegar enlace', icon: 'link' },
 ];
 
@@ -687,6 +697,7 @@ const addActions = (sectionId: string | null) => ({
   note: () => addNote(sectionId),
   files: () => chooseFiles(sectionId),
   photo: () => takePhoto(sectionId),
+  audio: () => addAudio(sectionId),
   link: () => addLink(sectionId),
 });
 
