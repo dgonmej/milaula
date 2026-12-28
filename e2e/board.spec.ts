@@ -773,3 +773,25 @@ test('leaving with moves on their way asks first', async ({ page }) => {
   release();
   await expect.poll(wouldAsk).toBe(false);
 });
+
+test('menus and dialogs stay on paper with the system in dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.setViewportSize({ width: 375, height: 800 });
+  await fakeApi(page);
+  await page.goto('/tablero/?id=b1');
+  const PAPER = 'rgb(255, 253, 246)';
+  const INK = 'rgb(43, 33, 24)';
+  const look = (selector: string) =>
+    page.locator(selector).first().evaluate((el) => {
+      const { backgroundColor, color } = getComputedStyle(el);
+      return { backgroundColor, color };
+    });
+
+  await page.locator('[data-id="f1"] .options').click();
+  await expect(page.getByRole('menuitem', { name: 'Cambiar nombre' })).toBeVisible();
+  expect(await look('[data-id="f1"] .menu')).toEqual({ backgroundColor: PAPER, color: INK });
+
+  await page.getByRole('menuitem', { name: 'Cambiar nombre' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  expect(await look('dgonmej-ui-dialog dialog')).toEqual({ backgroundColor: PAPER, color: INK });
+});

@@ -1,7 +1,8 @@
 /*
  * Milaula theme on top of the dgonmej-ui tokens (ML-09): a classroom cork board with paper, push pins and tape.
  * Schoolbell (school handwriting) for titles, Lexend (made for easy reading) for everything else.
- * Light only for now (decided on 2026-12-21): the paper and the cork are the look.
+ * Light only for now (decided on 2026-12-21): the paper and the cork are the look. Base.astro sets data-theme="light",
+ * which keeps the dark tokens of dgonmej-ui out.
  * Every text pair meets WCAG AA (4.5:1, controls 3:1). Text never sits directly on the cork: always on paper.
  */
 
@@ -139,6 +140,13 @@ a {
 .dialog-fields {
   display: grid;
   gap: var(--ui-space-4);
+}
+
+/* On phones the buttons fill their row, instead of leaving uneven gaps */
+@media (max-width: 479px) {
+  dgonmej-ui-dialog > [slot='actions'] {
+    display: grid;
+  }
 }
 
 .dialog-error {
