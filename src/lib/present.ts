@@ -5,6 +5,7 @@
 import type { CardItem } from './api.ts';
 import { baseName, describe, site, webAddress } from './files.ts';
 import { showFile } from './media.ts';
+import { pictogramImage } from './pictograms.ts';
 
 type Button = HTMLElement & { disabled: boolean };
 
@@ -13,7 +14,9 @@ const element = <T extends HTMLElement>(id: string) => document.querySelector<T>
 const SWIPE = 60;
 
 let cards: CardItem[] = [];
-let urlOf: (card: CardItem) => string;
+/** Where the file of a card and the image of a pictogram are asked for, and whether it is shown in easy reading */
+type How = { file: (card: CardItem) => string; pictogram: (id: number) => string; easyRead?: boolean };
+let how: How;
 let index = 0;
 let clean = () => {};
 
@@ -52,22 +55,25 @@ function show(next: number) {
   // A button that is turned off loses the focus, and with it the arrows
   if ((focused as Button | null)?.disabled) stage.focus();
 
+  const pictogram = card.pictogram && pictogramImage(how.pictogram(card.pictogram));
   if (card.text !== undefined) {
     const note = document.createElement('p');
     note.className = 'slide-note';
     if (card.color) note.dataset.color = card.color;
     note.textContent = card.text;
+    if (pictogram) note.prepend(pictogram);
     stage.append(note);
     return;
   }
 
   const title = document.createElement('h2');
   title.textContent = baseName(card.name);
+  if (pictogram) title.prepend(pictogram);
   stage.append(title);
   const { viewer } = describe(card);
   const page = webAddress(card.link);
   if (viewer) {
-    clean = showFile(stage, card, viewer, urlOf(card), say, () => say('No se puede ver aquí.'));
+    clean = showFile(stage, card, viewer, how.file(card), say, () => say('No se puede ver aquí.'));
   } else if (page) {
     stage.append(link(`Abrir ${site(page)}`, page));
   } else {
@@ -78,7 +84,7 @@ function show(next: number) {
       image.src = card.thumbnail;
       stage.append(image);
     }
-    stage.append(link('Abrir el archivo', webAddress(card.webUrl) ?? urlOf(card)));
+    stage.append(link('Abrir el archivo', webAddress(card.webUrl) ?? how.file(card)));
   }
 }
 
@@ -118,13 +124,13 @@ function setUp(dialog: HTMLDialogElement) {
   });
 }
 
-/** url: where the file of a card is asked for */
-export function present(list: CardItem[], url: (card: CardItem) => string) {
+export function present(list: CardItem[], options: How) {
   if (list.length === 0) return;
   const dialog = element<HTMLDialogElement>('');
   setUp(dialog);
   cards = list;
-  urlOf = url;
+  how = options;
+  dialog.classList.toggle('is-easy', Boolean(how.easyRead));
   dialog.showModal();
   show(0);
   element('-stage').focus();

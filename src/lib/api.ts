@@ -20,6 +20,8 @@ export type CardItem = {
   /** Only in notes, which have no file: what is written */
   text?: string;
   color?: CardColor;
+  /** Its number in ARASAAC */
+  pictogram?: number;
   /** Place on the wall, if it has been given one: x from 0 to 1000 across, y in pixels */
   x?: number;
   y?: number;
@@ -35,7 +37,9 @@ export type Board = {
   version?: string;
   /** Sections as columns, or free cards on a wall */
   layout?: 'columns' | 'wall';
-  sections: { id: string | null; name: string | null; cards: CardItem[] }[];
+  /** What the pupils see (the secret link and the presentation), bigger and plainer */
+  easyRead?: boolean;
+  sections: { id: string | null; name: string | null; pictogram?: number; cards: CardItem[] }[];
 };
 
 /** The API answered with an error; message is already in Spanish, for the user */

@@ -1,0 +1,126 @@
+---
+/* Choosing the pictogram of a card or a section (src/lib/pictograms.ts fills it in). */
+---
+
+<dialog id="pictograms" class="pictograms" aria-labelledby="pictograms-title">
+  <h2 id="pictograms-title" tabindex="-1">Pictograma</h2>
+  <div class="search">
+    <dgonmej-ui-text-field id="pictograms-query" label="Buscar" maxlength="100"></dgonmej-ui-text-field>
+    <dgonmej-ui-button id="pictograms-search">Buscar</dgonmej-ui-button>
+  </div>
+  <p id="pictograms-status" role="status"></p>
+  <ul id="pictograms-found" role="list"></ul>
+  <div class="actions">
+    <dgonmej-ui-button id="pictograms-remove" variant="danger" hidden>Quitar pictograma</dgonmej-ui-button>
+    <dgonmej-ui-button id="pictograms-close" variant="secondary">Cerrar</dgonmej-ui-button>
+  </div>
+</dialog>
+
+<style>
+  .pictograms {
+    width: min(40rem, calc(100vw - 2 * var(--ui-space-3)));
+    max-height: calc(100dvh - 2 * var(--ui-space-3));
+    margin: auto;
+    padding: var(--ui-space-5);
+    overflow: hidden;
+    color: var(--ml-ink);
+    background: var(--ml-paper);
+    border: 0;
+    box-shadow: var(--ml-shadow-paper);
+  }
+  .pictograms[open] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-4);
+  }
+  .pictograms::backdrop {
+    background: rgb(43 33 24 / 0.6);
+  }
+  h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+  h2:focus {
+    outline: none;
+  }
+  .search {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--ui-space-3);
+  }
+  .search > :global(dgonmej-ui-text-field) {
+    flex: 1;
+    min-width: 0;
+  }
+  p {
+    margin: 0;
+  }
+  p:empty {
+    display: none;
+  }
+  /* Only the pictograms move: the search and the buttons stay */
+  ul {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+    gap: var(--ui-space-3);
+    min-height: 0;
+    margin: 0;
+    /* Room for the focus ring, which the scroll would cut */
+    padding: 5px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    list-style: none;
+  }
+  ul:empty {
+    display: none;
+  }
+  ul :global(button) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--ui-space-2);
+    width: 100%;
+    height: 100%;
+    padding: var(--ui-space-2);
+    font: inherit;
+    font-size: var(--ui-font-size-subhead);
+    color: inherit;
+    overflow-wrap: anywhere;
+    background: #ffffff;
+    border: 1px solid var(--ml-ink-soft);
+    cursor: pointer;
+  }
+  ul :global(button:focus-visible) {
+    outline: 3px solid var(--ui-color-focus);
+    outline-offset: 2px;
+  }
+  ul :global(.pictogram) {
+    width: 100%;
+    max-width: 6rem;
+    aspect-ratio: 1;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: var(--ui-space-2);
+  }
+  /* On a phone held sideways there is no room for a list that moves alone: everything does */
+  @media (max-height: 34rem) {
+    .pictograms {
+      overflow: auto;
+    }
+    ul {
+      flex: none;
+      overflow: visible;
+    }
+  }
+  @media (max-width: 479px) {
+    .actions > :global(*) {
+      display: grid;
+      flex: 1 1 auto;
+    }
+  }
+</style>

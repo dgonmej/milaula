@@ -19,19 +19,20 @@ const cards = () => [
 ];
 
 /** What the link gives; returns every request made to the API */
-async function sharedApi(page: Page, layout = 'columns') {
+async function sharedApi(page: Page, layout = 'columns', easyRead = false) {
   const asked: string[] = [];
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
     asked.push(`${route.request().method()} ${path}`);
-    if (path.endsWith('/thumbnail') || path.endsWith('/content')) return route.fulfill({ body: PIXEL, contentType: 'image/png' });
+    if (path.endsWith('/thumbnail') || path.endsWith('/content') || path.includes('/pictograms/')) return route.fulfill({ body: PIXEL, contentType: 'image/png' });
     if (path !== `/api/shared/${TOKEN}`) return route.fulfill({ status: 404, json: { error: BROKEN } });
     const [note, image, link, document] = cards();
     return route.fulfill({
       json: {
         name: 'El bosque',
         layout,
-        sections: [{ id: 's1', name: 'Leemos', cards: [note, { ...image, thumbnail: true }, link, document] }],
+        easyRead,
+        sections: [{ id: 's1', name: 'Leemos', pictogram: easyRead ? 21 : undefined, cards: [{ ...note, pictogram: easyRead ? 22 : undefined }, { ...image, thumbnail: true, pictogram: easyRead ? 22 : undefined }, link, document] }],
       },
     });
   });
@@ -180,4 +181,35 @@ test('the board itself can be presented', async ({ page }) => {
   await page.getByRole('button', { name: 'Opciones del tablero', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Presentar' }).click();
   await expect(page.getByRole('dialog', { name: 'Presentación del tablero' })).toContainText('Hola a todos');
+});
+
+test('in easy reading: pictograms, one thing under another and no data of the files', async ({ page }) => {
+  const asked = await sharedApi(page, 'columns', true);
+  await page.goto(`/ver/#${TOKEN}`);
+  await expect(page.locator('.label .pictogram')).toHaveAttribute('src', `/api/shared/${TOKEN}/pictograms/21`);
+  await expect(page.locator('.card .pictogram')).toHaveCount(2);
+  await expect(page.getByText('Hola a todos').last()).toBeVisible();
+  await expect(page.getByText('Enlace a ejemplo.es')).toBeHidden();
+  await expect(page.getByText('Sergio Palao')).toBeVisible();
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    const lefts = await page.locator('.card').evaluateAll((cards) => cards.map((card) => Math.round(card.getBoundingClientRect().left)));
+    expect(new Set(lefts).size).toBe(1);
+  }
+  await page.getByRole('button', { name: 'Presentar' }).click();
+  const show = page.getByRole('dialog', { name: 'Presentación del tablero' });
+  await expect(show.locator('.slide-note .pictogram')).toBeVisible();
+  await page.keyboard.press('ArrowRight');
+  await expect(show.getByRole('heading', { name: 'La ardilla' }).locator('.pictogram')).toBeVisible();
+  expect(asked.filter((request) => !request.startsWith(`GET /api/shared/${TOKEN}`))).toEqual([]);
+});
+
+test('a wall in easy reading is a list in reading order', async ({ page }) => {
+  await sharedApi(page, 'wall', true);
+  await page.goto(`/ver/#${TOKEN}`);
+  await expect(page.getByRole('article')).toHaveCount(4);
+  await expect(page.locator('#columns')).not.toHaveClass(/is-wall/);
+  const tops = await page.locator('.card').evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
+  expect(tops).toEqual([...tops].sort((a, b) => a - b));
 });
