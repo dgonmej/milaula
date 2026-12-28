@@ -120,6 +120,48 @@ async function draw(focusOn?: string) {
   target.focus({ preventScroll: !focusOn });
 }
 
+/** What is seen of a board. The addresses of the previews are others on every reading, so only whether there is one */
+const seen = ({ name, layout, sections }: Board) =>
+  JSON.stringify({ name, layout, sections }, (key, value) => (key === 'thumbnail' ? Boolean(value) : value));
+
+const CATCH_UP_MS = 15_000;
+let catchingUp = false;
+/** Said that the board can no longer be read: only once, until it can */
+let saidGone = false;
+const dialogOpen = () => Boolean(document.querySelector('dialog[open], dgonmej-ui-dialog'));
+
+/**
+ * Brings what has changed in OneDrive itself (ML-03). It asks only for the version of the board,
+ * and draws only if there is something new to see. Whatever is being done comes first: it waits for the next time.
+ */
+async function catchUp() {
+  if (catchingUp || document.hidden || movesLeft > 0 || dialogOpen()) return;
+  catchingUp = true;
+  const read = lastRead;
+  let changed = false;
+  try {
+    const { version } = await api<{ version: string }>(`${boardPath(id)}/version`);
+    if (version === board.version) return;
+    changed = true;
+    const latest = await api<Board>(boardPath(id));
+    saidGone = false;
+    if (seen(latest) !== seen(board)) {
+      await nothingInUse();
+      if (read !== lastRead || dialogOpen()) return;
+      board = latest;
+      await draw();
+      announcer.textContent = 'El tablero se ha actualizado';
+    } else if (read === lastRead) board = latest;
+  } catch (error) {
+    // Without connection, or with an API that does not know versions, the board stays as it is until the next time
+    if (saidGone || !changed || !(error instanceof ApiError) || error.status !== 404) return;
+    saidGone = true;
+    toast.show(error.message, { variant: 'danger' });
+  } finally {
+    catchingUp = false;
+  }
+}
+
 /** After a change that did work: if reading the board fails, that is the only thing to tell */
 async function refreshOrSay(focusOn?: string) {
   try {
@@ -743,6 +785,9 @@ try {
     await nothingInUse();
     await draw();
   });
+  setInterval(catchUp, CATCH_UP_MS);
+  // Back from OneDrive, or from another tab: at once
+  document.addEventListener('visibilitychange', catchUp);
   // A file dropped outside a column would replace the page
   for (const type of ['dragover', 'drop']) addEventListener(type, (event) => event.preventDefault());
 } catch (error) {

@@ -31,6 +31,8 @@ export type Board = {
   id: string;
   name: string;
   webUrl?: string;
+  /** Changes with anything inside its folder in OneDrive; missing if the API does not know it yet */
+  version?: string;
   /** Sections as columns, or free cards on a wall */
   layout?: 'columns' | 'wall';
   sections: { id: string | null; name: string | null; cards: CardItem[] }[];
