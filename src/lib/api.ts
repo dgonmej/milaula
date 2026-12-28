@@ -17,7 +17,12 @@ export type CardItem = {
   thumbnail?: string;
   /** Only in links: where they go */
   link?: string;
+  /** Only in notes, which have no file: what is written */
+  text?: string;
+  color?: CardColor;
 };
+
+export type CardColor = 'yellow' | 'blue' | 'green' | 'pink' | 'purple';
 
 export type Board = {
   id: string;

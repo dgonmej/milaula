@@ -6,7 +6,7 @@
  */
 import Pin from './Pin.astro';
 
-export type Kind = 'book' | 'cards' | 'video' | 'music' | 'sheet' | 'game' | 'image' | 'link' | 'file';
+export type Kind = 'book' | 'cards' | 'video' | 'music' | 'sheet' | 'game' | 'image' | 'link' | 'file' | 'note';
 
 interface Props {
   title: string;
@@ -32,14 +32,16 @@ const tones: Record<Kind, { bg: string; ink: string }> = {
   image: { bg: 'var(--ml-note-blue)', ink: 'var(--ml-blue-ink)' },
   link: { bg: 'var(--ml-note-purple)', ink: 'var(--ml-purple-ink)' },
   file: { bg: 'var(--ml-note-cream)', ink: 'var(--ml-yellow-ink)' },
+  // Notes have no icon: the text takes its room
+  note: { bg: 'var(--ml-note-cream)', ink: 'var(--ml-yellow-ink)' },
 };
 const tone = tones[kind];
 ---
 
-<article class="card paper" style={`--tilt: ${tilt}deg; --icon-bg: ${tone.bg}; --icon-ink: ${tone.ink}`}>
+<article class:list={['card', 'paper', { note: kind === 'note' }]} style={`--tilt: ${tilt}deg; --icon-bg: ${tone.bg}; --icon-ink: ${tone.ink}`}>
   <Pin color={pin} />
   {editable && <img class="thumb" alt="" loading="lazy" decoding="async" hidden />}
-  <div class="icon">
+  {kind !== 'note' && <div class="icon">
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       {kind === 'book' && (<><path d="M4 5c3-1.5 5.5-1.5 8 0v14c-2.5-1.5-5-1.5-8 0z" /><path d="M20 5c-3-1.5-5.5-1.5-8 0v14c2.5-1.5 5-1.5 8 0z" /></>)}
       {kind === 'cards' && (<><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></>)}
@@ -51,9 +53,9 @@ const tone = tones[kind];
       {kind === 'link' && (<><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></>)}
       {kind === 'file' && (<><path d="M6 3h9l4 4v14H6z" /><path d="M15 3v4h4" /></>)}
     </svg>
-  </div>
+  </div>}
   <div class="text">
-    <h3>{href ? <a class="open" href={href} target="_blank" rel="noopener">{title}</a> : title}</h3>
+    <h3>{kind === 'note' ? 'Nota' : href ? <a class="open" href={href} target="_blank" rel="noopener">{title}</a> : title}</h3>
     <p>{detail}</p>
   </div>
   {editable && (
@@ -169,5 +171,41 @@ const tone = tones[kind];
     margin: var(--ui-space-1) 0 0;
     font-size: var(--ui-font-size-subhead);
     color: var(--ml-ink-soft);
+  }
+  /* The colour chosen for the card; its icon stays on plain paper, to be told apart */
+  .card[data-color='yellow'] {
+    background: var(--ml-note-yellow);
+  }
+  .card[data-color='blue'] {
+    background: var(--ml-note-blue);
+  }
+  .card[data-color='green'] {
+    background: var(--ml-note-green);
+  }
+  .card[data-color='pink'] {
+    background: var(--ml-note-pink);
+  }
+  .card[data-color='purple'] {
+    background: var(--ml-note-purple);
+  }
+  .card[data-color] .icon {
+    background: var(--ml-paper);
+  }
+  /* A note: what is written, as written. Its heading is only for screen readers */
+  .note h3 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .note p {
+    margin: 0;
+    font-size: 1.125rem;
+    line-height: 1.5;
+    color: var(--ml-ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 </style>

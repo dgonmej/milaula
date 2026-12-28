@@ -4,7 +4,9 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 
-type Card = { id: string; name: string; size: number; mimeType?: string; webUrl?: string; thumbnail?: string; link?: string };
+type Card = { id: string; name: string; size: number; mimeType?: string; webUrl?: string; thumbnail?: string; link?: string; text?: string; color?: string };
+/** A note as the API gives it: its first line stands for a name */
+const noteCard = (text: string, color: string | null) => ({ name: text.split('\n')[0]!, size: 0, text, color: color ?? undefined });
 type Section = { id: string | null; name: string | null; cards: Card[] };
 
 const PIXEL = Buffer.from(
@@ -117,6 +119,16 @@ async function fakeApi(page: Page) {
     if (path === '/boards/b1/uploads') {
       uploading = { ...body, received: 0 };
       return route.fulfill({ status: 201, json: { uploadUrl: 'https://upload.test/1', chunkBytes: 320 * 1024 } });
+    }
+    if (path === '/boards/b1/notes') {
+      return route.fulfill({ status: 201, json: { id: addCard(body.sectionId, noteCard(body.text, body.color)) } });
+    }
+    const [, changed] = /\/cards\/([^/]+)$/.exec(path) ?? [];
+    if (method === 'PATCH' && changed && body.name === undefined) {
+      const card = state.sections.flatMap((s) => s.cards).find(({ id }) => id === changed)!;
+      if (body.text !== undefined) Object.assign(card, noteCard(body.text, body.color));
+      card.color = body.color ?? undefined;
+      return route.fulfill({ json: { id: changed } });
     }
     const [, moved] = /\/cards\/([^/]+)\/move$/.exec(path) ?? [];
     if (moved) {
@@ -525,6 +537,63 @@ test('after a move, the page does not jump back when the board is read again', a
   await page.waitForTimeout(500);
   await expect(page.locator('[data-id="f1"] .options')).toBeFocused();
   expect(Math.abs((await page.evaluate(() => scrollY)) - bottom)).toBeLessThan(5);
+});
+
+test('a note is written with its colour, edited, moved and deleted', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  const dialog = page.locator('dgonmej-ui-dialog');
+
+  await choose(page, 'Añadir a «Jugamos»', 'Escribir nota');
+  await dialog.getByLabel('Texto').fill('Traed una hoja');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('seca');
+  await dialog.getByLabel('Color').selectOption('yellow');
+  await dialog.getByRole('button', { name: 'Añadir nota' }).click();
+  const note = column(page, 'Jugamos').locator('.card');
+  await expect(note.locator('p')).toHaveText('Traed una hoja\nseca', { useInnerText: true });
+  await expect(note).toHaveAttribute('data-color', 'yellow');
+  expect(state.calls.at(-1)).toBe('POST /boards/b1/notes {"sectionId":"s2","text":"Traed una hoja\\nseca","color":"yellow"}');
+
+  await choose(page, 'Opciones de «Traed una hoja»', 'Editar nota');
+  await expect(dialog.getByLabel('Color')).toHaveValue('yellow');
+  await dialog.getByLabel('Texto').fill('Traed dos hojas');
+  await dialog.getByLabel('Color').selectOption('none');
+  await dialog.getByRole('button', { name: 'Guardar nota' }).click();
+  await expect(note.locator('p')).toHaveText('Traed dos hojas');
+  await expect(note).not.toHaveAttribute('data-color');
+
+  await choose(page, 'Opciones de «Traed dos hojas»', 'Mover a…');
+  await dialog.getByLabel('Sección').selectOption('s1');
+  await dialog.getByRole('button', { name: 'Mover tarjeta' }).click();
+  await expect(column(page, 'Leemos').locator('.card')).toHaveCount(4);
+
+  await choose(page, 'Opciones de «Traed dos hojas»', 'Borrar');
+  await expect(dialog).toContainText('no se puede recuperar');
+  await dialog.getByRole('button', { name: 'Borrar tarjeta' }).click();
+  await expect(column(page, 'Leemos').locator('.card')).toHaveCount(3);
+});
+
+test('a file gets a colour from its menu', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await choose(page, 'Opciones de «El erizo»', 'Color…');
+  const dialog = page.locator('dgonmej-ui-dialog');
+  await dialog.getByLabel('Color', { exact: true }).selectOption('green');
+  await dialog.getByRole('button', { name: 'Guardar color' }).click();
+  await expect(page.locator('[data-id="f1"]')).toHaveAttribute('data-color', 'green');
+  expect(state.calls.at(-1)).toBe('PATCH /boards/b1/cards/f1 {"color":"green"}');
+});
+
+test('a photo from the camera is uploaded like a file, with its date as name', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  const chooser = page.waitForEvent('filechooser');
+  await choose(page, 'Añadir a «Jugamos»', 'Hacer foto');
+  await expect(page.locator('#camera')).toHaveAttribute('capture', 'environment');
+  await (await chooser).setFiles({ name: 'image.jpg', mimeType: 'image/jpeg', buffer: PIXEL });
+  await expect(column(page, 'Jugamos').locator('.card')).toHaveCount(1);
+  expect(state.calls.find((call) => call.includes('/uploads'))).toMatch(/"name":"Foto \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.jpg"/);
 });
 
 test('leaving with moves on their way asks first', async ({ page }) => {

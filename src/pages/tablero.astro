@@ -10,7 +10,7 @@ import Uploads from '../components/Uploads.astro';
 import UserBar from '../components/UserBar.astro';
 import Viewer from '../components/Viewer.astro';
 
-const kinds: Kind[] = ['book', 'cards', 'video', 'music', 'sheet', 'game', 'image', 'link', 'file'];
+const kinds: Kind[] = ['book', 'cards', 'video', 'music', 'sheet', 'game', 'image', 'link', 'file', 'note'];
 const labels = [
   { color: 'yellow', tape: 'red' },
   { color: 'green', tape: 'blue' },
@@ -60,6 +60,8 @@ const labels = [
   </template>
 
   <input id="picker" type="file" multiple hidden />
+  {/* On phones and tablets it opens the camera; elsewhere, the images */}
+  <input id="camera" type="file" accept="image/*" capture="environment" hidden />
   <Uploads />
   <Viewer />
   <p id="announcer" class="announcer" aria-live="polite"></p>

@@ -13,6 +13,7 @@ import {
   send,
   showUser,
   type Board,
+  type CardColor,
   type CardItem,
 } from '../lib/api.ts';
 import { ask } from '../lib/dialogs.ts';
@@ -31,6 +32,7 @@ const nameEl = find('#board-name');
 const status = find('#status');
 const columns = find('#columns');
 const picker = find<HTMLInputElement>('#picker');
+const camera = find<HTMLInputElement>('#camera');
 const toast = find<Toast>('#toast');
 const announcer = find('#announcer');
 const pins = ['red', 'blue', 'green', 'yellow'];
@@ -38,6 +40,15 @@ const tilts = [-1, 1.2, 0.8, -1.4, 1, -0.6];
 const LOOSE = 'Para empezar';
 /** In the list of sections, where null cannot be a value */
 const LOOSE_VALUE = 'loose';
+const NO_COLOR = 'none';
+const COLORS = [
+  { value: NO_COLOR, label: 'Sin color' },
+  { value: 'yellow', label: 'Amarillo' },
+  { value: 'blue', label: 'Azul' },
+  { value: 'green', label: 'Verde' },
+  { value: 'pink', label: 'Rosa' },
+  { value: 'purple', label: 'Morado' },
+];
 
 const id = new URLSearchParams(location.search).get('id') ?? '';
 let board: Board;
@@ -138,6 +149,8 @@ async function move(apply: () => string, path: string, [method, body]: ['POST' |
 }
 
 const titleOf = (section: Section) => section.name ?? LOOSE;
+/** A note has no extension to take off: its name is how it starts */
+const nameOf = (card: CardItem) => (card.text === undefined ? baseName(card.name) : card.name);
 
 /** Puts a card before another one of a section, or at its end; from the menu, the focus stays on it */
 function moveCard(card: CardItem, sectionId: string | null, before: string | null, keepFocus = true) {
@@ -150,7 +163,7 @@ function moveCard(card: CardItem, sectionId: string | null, before: string | nul
     to.cards.splice(index === -1 ? to.cards.length : index, 0, card);
     // The loose files are only a column while there are any
     board.sections = board.sections.filter((section) => section.id !== null || section.cards.length > 0);
-    return `«${baseName(card.name)}», ${to.cards.indexOf(card) + 1} de ${to.cards.length} en «${titleOf(to)}»`;
+    return `«${nameOf(card)}», ${to.cards.indexOf(card) + 1} de ${to.cards.length} en «${titleOf(to)}»`;
   };
   return move(apply, `${cardPath(id, card.id)}/move`, ['POST', { sectionId, before }], keepFocus ? card.id : undefined);
 }
@@ -158,7 +171,7 @@ function moveCard(card: CardItem, sectionId: string | null, before: string | nul
 async function chooseSection(card: CardItem, places: { value: string; label: string }[]) {
   let place = '';
   const done = await ask({
-    heading: `Mover «${baseName(card.name)}»`,
+    heading: `Mover «${nameOf(card)}»`,
     fields: [{ name: 'place', label: 'Sección', value: places[0]!.value, options: places }],
     action: 'Mover tarjeta',
     run: async (values) => {
@@ -190,6 +203,65 @@ function chooseFiles(sectionId: string | null) {
   picker.value = '';
   picker.onchange = () => upload(sectionId, [...(picker.files ?? [])]);
   picker.click();
+}
+
+/** A photo from the camera, uploaded like any file. All of them come with the same name: it gets its date and time */
+function takePhoto(sectionId: string | null) {
+  camera.value = '';
+  camera.onchange = () => {
+    const photo = camera.files?.[0];
+    if (!photo) return;
+    const two = (value: number) => String(value).padStart(2, '0');
+    const now = new Date();
+    const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+    const time = `${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`;
+    const extension = /\.[a-z0-9]+$/i.exec(photo.name)?.[0].toLowerCase() ?? '.jpg';
+    upload(sectionId, [new File([photo], `Foto ${day} ${time}${extension}`, { type: photo.type })]);
+  };
+  camera.click();
+}
+
+const colorField = (color?: CardColor) => ({ name: 'color', label: 'Color', value: color ?? NO_COLOR, options: COLORS });
+const colorOf = (value: string) => (value === NO_COLOR ? null : (value as CardColor));
+
+/** The dialog to write a new note, or to change one */
+function writeNote(heading: string, action: string, save: (note: { text: string; color: CardColor | null }) => Promise<void>, card?: CardItem) {
+  return ask({
+    heading,
+    fields: [
+      { name: 'text', label: 'Texto', multiline: true, maxlength: '2000', helper: '2000 letras como mucho.', value: card?.text },
+      colorField(card?.color),
+    ],
+    action,
+    run: ({ text, color }) => save({ text: text!, color: colorOf(color!) }),
+  });
+}
+
+async function addNote(sectionId: string | null) {
+  let created = '';
+  const done = await writeNote('Escribir una nota', 'Añadir nota', async (note) => {
+    created = (await send<{ id: string }>('POST', `${boardPath(id)}/notes`, { sectionId, ...note })).id;
+  });
+  if (done) await refreshOrSay(created);
+}
+
+async function editNote(card: CardItem, path: string) {
+  const save = async (note: { text: string; color: CardColor | null }) => {
+    await send('PATCH', path, note);
+  };
+  if (await writeNote('Editar la nota', 'Guardar nota', save, card)) await refreshOrSay(card.id);
+}
+
+async function chooseColor(card: CardItem, path: string) {
+  const done = await ask({
+    heading: `Color de «${nameOf(card)}»`,
+    fields: [colorField(card.color)],
+    action: 'Guardar color',
+    run: async ({ color }) => {
+      await send('PATCH', path, { color: colorOf(color!) });
+    },
+  });
+  if (done) await refreshOrSay(card.id);
 }
 
 async function addLink(sectionId: string | null) {
@@ -264,18 +336,23 @@ function cardElement(card: CardItem, section: Section) {
     ...(section.id === null ? [] : [{ value: LOOSE_VALUE, label: LOOSE }]),
     ...board.sections.filter((other) => other.id && other !== section).map((other) => ({ value: other.id!, label: titleOf(other) })),
   ];
-  const { kind, what, viewer } = describe(card);
-  const name = baseName(card.name);
+  const note = card.text !== undefined;
+  const { kind, what, viewer } = note ? { kind: 'note', what: '', viewer: undefined } : describe(card);
+  const name = nameOf(card);
   const element = clone(`template[data-card="${kind}"]`);
   element.dataset.id = card.id;
+  if (card.color) element.dataset.color = card.color;
   element.style.setProperty('--tilt', `${tilts[i % tilts.length]}deg`);
   element.querySelector('.pin circle')?.setAttribute('fill', `var(--ml-${pins[i % pins.length]})`);
 
   // What can be seen here opens here; links go to their page and the rest, to OneDrive
-  const link = element.querySelector<HTMLAnchorElement>('.open')!;
+  // A note has nothing to open
+  const link = element.querySelector<HTMLAnchorElement>('.open');
   const page = webAddress(card.link);
   const target = page ?? webAddress(card.webUrl);
-  if (viewer) {
+  if (!link) {
+    // Only its text, below
+  } else if (viewer) {
     const button = document.createElement('button');
     button.type = 'button';
     // The attributes carry the scope of Card's styles
@@ -293,7 +370,7 @@ function cardElement(card: CardItem, section: Section) {
     link.textContent = name;
     link.href = target;
   } else link.replaceWith(name);
-  element.querySelector('p')!.textContent = page ? `Enlace a ${site(page)}` : `${what}, ${size(card.size)}`;
+  element.querySelector('p')!.textContent = note ? card.text! : page ?`Enlace a ${site(page)}` : `${what}, ${size(card.size)}`;
 
   const thumb = element.querySelector<HTMLImageElement>('.thumb')!;
   if (card.thumbnail) {
@@ -309,7 +386,12 @@ function cardElement(card: CardItem, section: Section) {
       '#options-tpl',
       `Opciones de «${name}»`,
       [
-        { value: 'rename', label: 'Cambiar nombre' },
+        ...(note
+          ? [{ value: 'edit', label: 'Editar nota' }]
+          : [
+              { value: 'rename', label: 'Cambiar nombre' },
+              { value: 'color', label: 'Color…' },
+            ]),
         { value: 'up', label: 'Subir', disabled: index === 0 },
         { value: 'down', label: 'Bajar', disabled: index === section.cards.length - 1 },
         { value: 'move', label: 'Mover a…', disabled: places.length === 0 },
@@ -319,12 +401,20 @@ function cardElement(card: CardItem, section: Section) {
       ],
       {
         rename: () => rename('Cambiar nombre', path, name, card.id),
+        edit: () => editNote(card, path),
+        color: () => chooseColor(card, path),
         up: () => moveCard(card, section.id, section.cards[index - 1]!.id),
         down: () => moveCard(card, section.id, section.cards[index + 2]?.id ?? null),
         move: () => chooseSection(card, places),
         open: () => window.open(card.webUrl, '_blank', 'noopener'),
         delete: () =>
-          remove(`Borrar «${name}»`, 'Irá a la papelera de OneDrive, de donde se puede recuperar.', 'Borrar tarjeta', path, 'Tarjeta borrada'),
+          remove(
+            `Borrar «${name}»`,
+            note ? 'La nota se borra del todo: no se puede recuperar.' : 'Irá a la papelera de OneDrive, de donde se puede recuperar.',
+            'Borrar tarjeta',
+            path,
+            'Tarjeta borrada',
+          ),
       },
     ),
   );
@@ -383,10 +473,7 @@ function sectionElement(section: Section, s: number) {
   column.append(cards);
   sortables.push(sortable(cards));
 
-  const add = menu('#add-tpl', `Añadir a «${title}»`, ADD_ITEMS, {
-    files: () => chooseFiles(section.id),
-    link: () => addLink(section.id),
-  });
+  const add = menu('#add-tpl', `Añadir a «${title}»`, ADD_ITEMS, addActions(section.id));
   add.querySelector('button')!.setAttribute('aria-label', `Añadir a «${title}»`);
   column.append(add);
   acceptFiles(column, section.id);
@@ -394,9 +481,18 @@ function sectionElement(section: Section, s: number) {
 }
 
 const ADD_ITEMS: MenuItem[] = [
+  { value: 'note', label: 'Escribir nota' },
   { value: 'files', label: 'Subir archivos' },
+  { value: 'photo', label: 'Hacer foto' },
   { value: 'link', label: 'Pegar enlace', icon: 'link' },
 ];
+
+const addActions = (sectionId: string | null) => ({
+  note: () => addNote(sectionId),
+  files: () => chooseFiles(sectionId),
+  photo: () => takePhoto(sectionId),
+  link: () => addLink(sectionId),
+});
 
 let sortables: Sortable[] = [];
 
@@ -466,8 +562,7 @@ try {
   options.append(
     menu('#board-add-tpl', 'Añadir al tablero', [{ value: 'section', label: 'Nueva sección', icon: 'plus' }, ...ADD_ITEMS], {
       section: addSection,
-      files: () => chooseFiles(null),
-      link: () => addLink(null),
+      ...addActions(null),
     }),
     menu(
       '#options-tpl',
