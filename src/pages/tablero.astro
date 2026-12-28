@@ -9,6 +9,9 @@ import Label from '../components/Label.astro';
 import Uploads from '../components/Uploads.astro';
 import UserBar from '../components/UserBar.astro';
 import Viewer from '../components/Viewer.astro';
+import Presenter from '../components/Presenter.astro';
+import Share from '../components/Share.astro';
+import '../styles/board.css';
 
 const kinds: Kind[] = ['book', 'cards', 'video', 'music', 'sheet', 'game', 'image', 'link', 'file', 'note'];
 const labels = [
@@ -66,6 +69,8 @@ const labels = [
   <input id="camera" type="file" accept="image/*" capture="environment" hidden />
   <Uploads />
   <Viewer />
+  <Presenter />
+  <Share />
   <p id="announcer" class="announcer" aria-live="polite"></p>
   <dgonmej-ui-toast id="toast" placement="bottom"></dgonmej-ui-toast>
 </Base>
@@ -133,25 +138,6 @@ const labels = [
     margin-inline-start: var(--ui-space-2);
     color: inherit;
   }
-  .columns {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ui-space-8);
-  }
-  .columns :global(.column) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ui-space-5);
-  }
-  .columns :global(.cards) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--ui-space-5);
-  }
-  /* Without cards it takes no room, not even that of the gap */
-  .columns :global(.cards:empty) {
-    margin-bottom: calc(var(--ui-space-5) * -1);
-  }
   /* The place where the card would be left */
   .columns :global(.is-placeholder) {
     opacity: 0.35;
@@ -179,16 +165,6 @@ const labels = [
     outline: 3px dashed var(--ml-paper);
     outline-offset: var(--ui-space-3);
   }
-  .columns :global(.column-head) {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ui-space-3);
-  }
-  .columns :global(.column-head .label) {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
   .columns :global(.column-options) {
     flex: none;
     border-radius: var(--ui-radius-pill);
@@ -210,46 +186,6 @@ const labels = [
   }
   .columns :global(.add:active) {
     transform: scale(0.97);
-  }
-  @media (min-width: 48rem) {
-    .columns {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-  @media (min-width: 64rem) {
-    .columns {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--ui-space-8) 2.5rem;
-    }
-  }
-  /* The wall: on narrow screens a list; on the rest, each card where it has been left (--x from 0 to 1000, --y) */
-  .columns.is-wall {
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ui-space-5);
-  }
-  @media (min-width: 48rem) {
-    .columns.is-wall {
-      display: block;
-      position: relative;
-    }
-    .columns.is-wall > :global(.card) {
-      --card-width: 17rem;
-      position: absolute;
-      top: var(--y);
-      left: calc((100% - var(--card-width)) * var(--x) / 1000);
-      width: var(--card-width);
-    }
-    /* The one in use, above its neighbours, with its menu */
-    .columns.is-wall > :global(.card:hover),
-    .columns.is-wall > :global(.card:focus-within) {
-      z-index: 2;
-    }
-    .columns.is-wall > :global(.card:has(dgonmej-ui-menu[open])) {
-      z-index: 3;
-    }
-    .columns.is-wall > :global(.card.is-dragged) {
-      z-index: 4;
-    }
   }
   /* In the list there is nowhere to drag to */
   @media (max-width: 47.99rem) {

@@ -10,9 +10,11 @@ import { site } from '../lib/site.ts';
 interface Props {
   title?: string;
   description?: string;
+  /** Out of search engines, and without telling other sites where one comes from */
+  unlisted?: boolean;
 }
 
-const { title, description = site.description } = Astro.props;
+const { title, description = site.description, unlisted = false } = Astro.props;
 const fullTitle = title ? `${title} | ${site.name}` : `${site.name}: tableros de corcho para el aula`;
 const canonical = new URL(Astro.url.pathname, site.url).href;
 ---
@@ -26,6 +28,8 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     <meta name="description" content={description} />
     <meta name="author" content={site.author} />
     <link rel="canonical" href={canonical} />
+    {unlisted && <meta name="robots" content="noindex, nofollow" />}
+    {unlisted && <meta name="referrer" content="no-referrer" />}
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />
     <meta property="og:title" content={fullTitle} />

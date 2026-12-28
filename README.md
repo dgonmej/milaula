@@ -17,6 +17,9 @@ npm run dev                 # http://localhost:4350 (pasa /api/ a milaula-api en
 - `/`: portada con un tablero de ejemplo fijo.
 - `/entrar/`: inicio de sesión (las cuentas las crea la administración con `user:create`).
 - `/tableros/` y `/tablero/?id=…`: los tableros, cargados en el navegador desde la API. Sin sesión, a `/entrar/`. Desde aquí se crean tableros y secciones, se suben archivos, se pegan enlaces y se ordenan, se mueven, se renombran o se borran las tarjetas (`src/scripts/board.ts`). Se arrastran por su asa (SortableJS) o, con teclado, desde su menú. También se escriben notas (texto sin formato), se hacen fotos con la cámara (se suben como un archivo más, con la fecha por nombre) y cada tarjeta puede tener un color.
+- `/ver/#…`: lo que enseña el enlace secreto de un tablero, sin cuenta y solo para verlo (`src/scripts/shared.ts`). Los archivos pasan por la API. No se indexa; el enlace va tras el `#` para que no quede en los registros de la web. En `deploy/nginx-milaula.conf`, `/api/shared/` va fuera del registro de accesos: hay que copiarlo al servidor antes de publicar.
+
+El enlace se crea, se copia, se cambia y se anula desde las opciones del tablero («Compartir…»), con un QR dibujado en el navegador. «Presentar» (en el tablero y en el enlace) enseña las tarjetas una a una a pantalla completa: flechas, botones o deslizando el dedo.
 
 Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Las direcciones de OneDrive están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.
 

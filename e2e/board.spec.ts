@@ -478,6 +478,8 @@ test('a card is moved from its menu: up, down and to another section, saying whe
 async function drag(page: Page, cardId: string, to: { x: number; y: number }) {
   const handle = page.locator(`[data-id="${cardId}"] .handle`);
   await handle.scrollIntoViewIfNeeded();
+  // A menu that is closing may still be over it
+  await handle.click({ trial: true });
   const box = (await handle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();

@@ -1,0 +1,126 @@
+/*
+ * Presentation (ML-07): the cards of a board one by one, filling the screen. With the arrows (or a presentation remote),
+ * the buttons or by swiping. The markup is in components/Presenter.astro.
+ */
+import type { CardItem } from './api.ts';
+import { baseName, describe, site, webAddress } from './files.ts';
+import { showFile } from './media.ts';
+
+type Button = HTMLElement & { disabled: boolean };
+
+const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#presenter${id}`)!;
+/** A finger has to travel this much sideways to turn the card */
+const SWIPE = 60;
+
+let cards: CardItem[] = [];
+let urlOf: (card: CardItem) => string;
+let index = 0;
+let clean = () => {};
+
+const say = (message: string) => {
+  const status = element('-status');
+  status.textContent = message;
+  status.hidden = !message;
+};
+
+function link(text: string, href: string) {
+  const anchor = document.createElement('a');
+  anchor.className = 'slide-link';
+  anchor.href = href;
+  anchor.target = '_blank';
+  anchor.rel = 'noopener noreferrer';
+  anchor.textContent = text;
+  return anchor;
+}
+
+function show(next: number) {
+  index = Math.min(Math.max(next, 0), cards.length - 1);
+  const card = cards[index]!;
+  const stage = element('-stage');
+  clean();
+  clean = () => {};
+  say('');
+  stage.replaceChildren();
+  stage.scrollTop = 0;
+  element('-count').textContent = `${index + 1} de ${cards.length}`;
+  const focused = document.activeElement;
+  element<Button>('-previous').disabled = index === 0;
+  element<Button>('-next').disabled = index === cards.length - 1;
+  // A button that is turned off loses the focus, and with it the arrows
+  if ((focused as Button | null)?.disabled) stage.focus();
+
+  if (card.text !== undefined) {
+    const note = document.createElement('p');
+    note.className = 'slide-note';
+    if (card.color) note.dataset.color = card.color;
+    note.textContent = card.text;
+    stage.append(note);
+    return;
+  }
+
+  const title = document.createElement('h2');
+  title.textContent = baseName(card.name);
+  stage.append(title);
+  const { viewer } = describe(card);
+  const page = webAddress(card.link);
+  if (viewer) {
+    clean = showFile(stage, card, viewer, urlOf(card), say, () => say('No se puede ver aquí.'));
+  } else if (page) {
+    stage.append(link(`Abrir ${site(page)}`, page));
+  } else {
+    if (card.thumbnail) {
+      const image = new Image();
+      image.alt = '';
+      image.onerror = () => image.remove();
+      image.src = card.thumbnail;
+      stage.append(image);
+    }
+    stage.append(link('Abrir el archivo', webAddress(card.webUrl) ?? urlOf(card)));
+  }
+}
+
+function setUp(dialog: HTMLDialogElement) {
+  if (dialog.dataset.ready) return;
+  dialog.dataset.ready = 'yes';
+  element('-close').addEventListener('ui-click', () => dialog.close());
+  element('-previous').addEventListener('ui-click', () => show(index - 1));
+  element('-next').addEventListener('ui-click', () => show(index + 1));
+  dialog.addEventListener('close', () => {
+    clean();
+    clean = () => {};
+    element('-stage').replaceChildren();
+  });
+  dialog.addEventListener('keydown', (event) => {
+    // On a video or a sound the arrows go back and forth inside it
+    if ((event.target as Element).matches('video, audio')) return;
+    const step = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    show(index + step);
+  });
+  const stage = element('-stage');
+  let from: { x: number; y: number } | undefined;
+  stage.addEventListener('pointerdown', (event) => {
+    const onMedia = (event.target as Element).matches('video, audio');
+    from = event.pointerType === 'mouse' || onMedia ? undefined : { x: event.clientX, y: event.clientY };
+  });
+  stage.addEventListener('pointercancel', () => (from = undefined));
+  stage.addEventListener('pointerup', (event) => {
+    if (!from) return;
+    const [x, y] = [event.clientX - from.x, event.clientY - from.y];
+    from = undefined;
+    if (Math.abs(x) > SWIPE && Math.abs(x) > Math.abs(y) * 1.5) show(index + (x < 0 ? 1 : -1));
+  });
+}
+
+/** url: where the file of a card is asked for */
+export function present(list: CardItem[], url: (card: CardItem) => string) {
+  if (list.length === 0) return;
+  const dialog = element<HTMLDialogElement>('');
+  setUp(dialog);
+  cards = list;
+  urlOf = url;
+  dialog.showModal();
+  show(0);
+  element('-stage').focus();
+}
