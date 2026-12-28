@@ -188,7 +188,36 @@ const choose = async (page: Page, trigger: string, item: string) => {
   await page.getByRole('menuitem', { name: item }).click();
 };
 
-test('a board is created from the list, and a repeated name is explained without losing it', async ({ page }) => {
+test('a board is duplicated while it stays usable, and the copy is offered when ready', async ({ page }) => {
+  await fakeApi(page);
+  let asked = 0;
+  await page.route('**/api/boards/b1/copies', (route) => route.fulfill({ status: 202, json: { id: 'c1' } }));
+  await page.route('**/api/boards/copies/c1', (route) =>
+    route.fulfill({ json: ++asked < 2 ? { status: 'copying' } : { status: 'done', boardId: 'b2' } }),
+  );
+  await openBoard(page);
+  await choose(page, 'Opciones del tablero', 'Duplicar tablero');
+  await page.getByRole('button', { name: 'Duplicar', exact: true }).click();
+  const notice = page.locator('#copy-notice');
+  await expect(notice).toContainText('Duplicando el tablero');
+  await expect(notice).toContainText('La copia ya está lista', { timeout: 10_000 });
+  await expect(notice.getByRole('link', { name: 'Abrir la copia' })).toHaveAttribute('href', '/tablero/?id=b2');
+  expect(await overflow(page)).toBe(0);
+});
+
+test('a copy that fails says so', async ({ page }) => {
+  await fakeApi(page);
+  await page.route('**/api/boards/b1/copies', (route) => route.fulfill({ status: 202, json: { id: 'c1' } }));
+  await page.route('**/api/boards/copies/c1', (route) =>
+    route.fulfill({ json: { status: 'failed', error: 'No se ha podido duplicar el tablero.' } }),
+  );
+  await openBoard(page);
+  await choose(page, 'Opciones del tablero', 'Duplicar tablero');
+  await page.getByRole('button', { name: 'Duplicar', exact: true }).click();
+  await expect(page.locator('#copy-notice')).toHaveText('No se ha podido duplicar el tablero.', { timeout: 10_000 });
+});
+
+test('a board is created from the list, and a repeated name is explained without losing it',async ({ page }) => {
   await fakeApi(page);
   await page.goto('/tableros/');
   await page.getByRole('button', { name: 'Crear tablero' }).click();

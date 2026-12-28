@@ -29,6 +29,8 @@ const labels = [
   </div>
 
   <p id="status" class="status paper" role="status" hidden></p>
+  {/* How a duplication of the board goes */}
+  <p id="copy-notice" class="status copy-notice paper" role="status" hidden></p>
   <div id="columns" class="columns"></div>
 
   {kinds.map((kind) => (
@@ -119,6 +121,17 @@ const labels = [
   .status.is-error {
     background: var(--ml-note-pink);
     color: var(--ml-red-ink);
+  }
+  .copy-notice {
+    margin-bottom: var(--ui-space-5);
+    overflow-wrap: anywhere;
+  }
+  .copy-notice :global(a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-inline-start: var(--ui-space-2);
+    color: inherit;
   }
   .columns {
     display: grid;
