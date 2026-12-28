@@ -658,6 +658,148 @@ test('a photo from the camera is uploaded like a file, with its date as name', a
   expect(state.calls.find((call) => call.includes('/uploads'))).toMatch(/"name":"Foto \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.jpg"/);
 });
 
+/** A microphone and a recorder that give a second of silence, as there is none here. m4a: whether it can write it */
+async function fakeRecorder(page: Page, { m4a = true, denied = false } = {}) {
+  await page.addInitScript(({ m4a, denied }) => {
+    const open = ((window as any).openTracks = new Set());
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        async getUserMedia() {
+          if (denied) throw new DOMException('no', 'NotAllowedError');
+          const track = { stop: () => open.delete(track) };
+          open.add(track);
+          return { getTracks: () => [track] };
+        },
+      },
+    });
+    const silence = () => {
+      const view = new DataView(new ArrayBuffer(44 + 88_200));
+      const text = (at: number, letters: string) => [...letters].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)));
+      text(0, 'RIFF');
+      view.setUint32(4, 36 + 88_200, true);
+      text(8, 'WAVEfmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 44_100, true);
+      view.setUint32(28, 88_200, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      text(36, 'data');
+      view.setUint32(40, 88_200, true);
+      return new Blob([view]);
+    };
+    (window as any).MediaRecorder = class {
+      static isTypeSupported = () => m4a;
+      state = 'inactive';
+      mimeType = 'audio/ogg';
+      ondataavailable?: (event: { data: Blob }) => void;
+      onstop?: () => void;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        setTimeout(() => {
+          this.ondataavailable?.({ data: silence() });
+          this.onstop?.();
+        });
+      }
+    };
+  }, { m4a, denied });
+}
+const openTracks = (page: Page) => page.evaluate(() => (window as any).openTracks.size);
+
+test('an audio is recorded, needs a title and is uploaded to its section; if that fails, it is kept to try again', async ({ page }) => {
+  const state = await fakeApi(page);
+  await fakeRecorder(page);
+  await openBoard(page);
+  await choose(page, 'Añadir a «Jugamos»', 'Grabar audio');
+  const dialog = page.getByRole('dialog', { name: 'Grabar audio' });
+  await dialog.getByRole('button', { name: 'Empezar a grabar' }).click();
+  await expect(dialog.getByRole('timer')).toHaveText('0:00 de 5:00');
+  await expect(dialog.getByRole('button', { name: 'Parar' })).toBeFocused();
+  await dialog.getByRole('button', { name: 'Parar' }).click();
+  await expect(dialog.getByLabel('Lo que has grabado')).toBeVisible();
+  expect(await openTracks(page)).toBe(0);
+
+  await dialog.getByRole('button', { name: 'Añadir audio' }).click();
+  await expect(dialog.getByText('Escribe un título.')).toBeVisible();
+  // Escape does not lose what has been recorded
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeVisible();
+
+  state.failures.push(507);
+  await dialog.getByRole('textbox', { name: 'Título del audio' }).fill('Cómo se hace');
+  await dialog.getByRole('button', { name: 'Añadir audio' }).click();
+  await expect(dialog.getByText('No queda sitio en OneDrive.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Añadir audio' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(column(page, 'Jugamos').locator('.card')).toHaveCount(1);
+  const uploads = state.calls.filter((call) => call.includes('/uploads'));
+  expect(uploads).toHaveLength(2);
+  expect(uploads[1]).toBe('POST /boards/b1/uploads {"sectionId":"s2","name":"Cómo se hace.m4a","size":88244}');
+});
+
+test('cancelling the upload of an audio keeps the recording', async ({ page }) => {
+  await fakeApi(page);
+  await fakeRecorder(page);
+  // OneDrive does not answer
+  await page.route('https://upload.test/**', (route) => (route.request().method() === 'PUT' ? undefined : route.fallback()));
+  await openBoard(page);
+  await choose(page, 'Añadir a «Jugamos»', 'Grabar audio');
+  const dialog = page.getByRole('dialog', { name: 'Grabar audio' });
+  await dialog.getByRole('button', { name: 'Empezar a grabar' }).click();
+  await dialog.getByRole('button', { name: 'Parar' }).click();
+  await dialog.getByRole('textbox', { name: 'Título del audio' }).fill('Hola');
+  const sending = page.waitForRequest((request) => request.method() === 'PUT');
+  await dialog.getByRole('button', { name: 'Añadir audio' }).click();
+  await sending;
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Subida cancelada. El audio sigue aquí.');
+  await expect(dialog.getByLabel('Lo que has grabado')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Añadir audio' })).toBeEnabled();
+});
+
+test('where M4A cannot be recorded, the audio is a WAV', async ({ page }) => {
+  const state = await fakeApi(page);
+  await fakeRecorder(page, { m4a: false });
+  await openBoard(page);
+  await choose(page, 'Añadir', 'Grabar audio');
+  const dialog = page.getByRole('dialog', { name: 'Grabar audio' });
+  await dialog.getByRole('button', { name: 'Empezar a grabar' }).click();
+  await dialog.getByRole('button', { name: 'Parar' }).click();
+  await dialog.getByRole('textbox', { name: 'Título del audio' }).fill('Hola');
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  const [, size] = /"sectionId":null,"name":"Hola\.wav","size":(\d+)/.exec(state.calls.find((call) => call.includes('/uploads'))!)!;
+  // A second at 22050 Hz, 16 bits and one channel
+  expect(Math.abs(Number(size) - 44_144)).toBeLessThan(400);
+});
+
+test('without permission for the microphone it says so, and discarding a recording uploads nothing', async ({ page }) => {
+  const state = await fakeApi(page);
+  await fakeRecorder(page, { denied: true });
+  await openBoard(page);
+  await choose(page, 'Añadir a «Jugamos»', 'Grabar audio');
+  const dialog = page.getByRole('dialog', { name: 'Grabar audio' });
+  await dialog.getByRole('button', { name: 'Empezar a grabar' }).click();
+  await expect(dialog.getByRole('status')).toContainText('No hay permiso para usar el micrófono.');
+  await dialog.getByRole('button', { name: 'Cerrar' }).click();
+
+  await fakeRecorder(page);
+  await openBoard(page);
+  await choose(page, 'Añadir a «Jugamos»', 'Grabar audio');
+  await dialog.getByRole('button', { name: 'Empezar a grabar' }).click();
+  await dialog.getByRole('button', { name: 'Parar' }).waitFor();
+  expect(await openTracks(page)).toBe(1);
+  await dialog.getByRole('button', { name: 'Descartar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(() => openTracks(page)).toBe(0);
+  expect(state.calls).toEqual([]);
+});
+
 const cardsIn = (state: Awaited<ReturnType<typeof fakeApi>>) => state.sections.flatMap((section) => section.cards);
 const placeOf = (state: Awaited<ReturnType<typeof fakeApi>>, id: string) => {
   const card = cardsIn(state).find((other) => other.id === id)!;
