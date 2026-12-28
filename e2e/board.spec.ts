@@ -46,6 +46,8 @@ async function fakeApi(page: Page) {
     puts: [] as { range: string; bytes: number }[],
     /** Answers for the next pieces of an upload, before accepting them */
     failures: [] as number[],
+    /** Messages with which the next moves are refused */
+    refusals: [] as string[],
     sections: [
       {
         id: 's1',
@@ -116,8 +118,26 @@ async function fakeApi(page: Page) {
       uploading = { ...body, received: 0 };
       return route.fulfill({ status: 201, json: { uploadUrl: 'https://upload.test/1', chunkBytes: 320 * 1024 } });
     }
+    const [, moved] = /\/cards\/([^/]+)\/move$/.exec(path) ?? [];
+    if (moved) {
+      const refusal = state.refusals.shift();
+      if (refusal) return route.fulfill({ status: 409, json: { error: refusal } });
+      const from = state.sections.find((s) => s.cards.some((card) => card.id === moved))!;
+      const [card] = from.cards.splice(from.cards.findIndex(({ id }) => id === moved), 1);
+      let to = state.sections.find((s) => s.id === body.sectionId);
+      if (!to) state.sections.unshift((to = { id: null, name: null, cards: [] }));
+      const at = to.cards.findIndex(({ id }) => id === body.before);
+      to.cards.splice(at === -1 ? to.cards.length : at, 0, card!);
+      state.sections = state.sections.filter((s) => s.id || s.cards.length);
+      return route.fulfill({ json: { cards: to.cards.map(({ id }) => id) } });
+    }
     const [, sectionId] = /\/sections\/([^/]+)$/.exec(path) ?? [];
     if (sectionId && method === 'DELETE') state.sections = state.sections.filter((s) => s.id !== sectionId);
+    if (sectionId && body.index !== undefined) {
+      const [section] = state.sections.splice(state.sections.findIndex((s) => s.id === sectionId), 1);
+      state.sections.splice(body.index, 0, section!);
+      return route.fulfill({ json: { sections: state.sections.map(({ id }) => id) } });
+    }
     if (sectionId && method === 'PATCH') state.sections.find((s) => s.id === sectionId)!.name = body.name;
     const [, cardId, content] = /\/cards\/([^/]+)(\/content)?$/.exec(path) ?? [];
     if (content) {
@@ -354,3 +374,173 @@ for (const width of [320, 768, 1280])
     await expect(page.getByRole('img', { name: 'Página 1 de 3' })).toBeVisible();
     await fits();
   });
+
+const titles = (page: Page, name: string) => column(page, name).getByRole('heading', { level: 3 });
+const said = (page: Page) => page.locator('#announcer');
+
+test('a card is moved from its menu: up, down and to another section, saying where it is', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await choose(page, 'Opciones de «El erizo»', 'Bajar');
+  await expect(titles(page, 'Leemos')).toHaveText(['La ardilla', 'El erizo', 'Sonidos']);
+  await expect(said(page)).toHaveText('«El erizo», 2 de 3 en «Leemos»');
+  // Ready to go on with the keyboard
+  await expect(page.locator('[data-id="f1"] .options')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: 'Bajar' }).press('Enter');
+  await expect(titles(page, 'Leemos')).toHaveText(['La ardilla', 'Sonidos', 'El erizo']);
+  await expect(said(page)).toHaveText('«El erizo», 3 de 3 en «Leemos»');
+  await page.getByRole('button', { name: 'Opciones de «El erizo»' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Bajar' })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await choose(page, 'Opciones de «El erizo»', 'Subir');
+  await expect(titles(page, 'Leemos')).toHaveText(['La ardilla', 'El erizo', 'Sonidos']);
+
+  await choose(page, 'Opciones de «El erizo»', 'Mover a…');
+  await page.getByLabel('Sección', { exact: true }).selectOption('Jugamos');
+  await page.getByRole('button', { name: 'Mover tarjeta' }).click();
+  await expect(titles(page, 'Jugamos')).toHaveText(['El erizo']);
+  await expect(said(page)).toHaveText('«El erizo», 1 de 1 en «Jugamos»');
+  await expect(page.locator('[data-id="f1"] .options')).toBeFocused();
+
+  // Out of every section, to a column that did not exist
+  await choose(page, 'Opciones de «El erizo»', 'Mover a…');
+  await page.getByLabel('Sección', { exact: true }).selectOption('Para empezar');
+  await page.getByRole('button', { name: 'Mover tarjeta' }).click();
+  await expect(titles(page, 'Para empezar')).toHaveText(['El erizo']);
+  await expect(said(page)).toHaveText('«El erizo», 1 de 1 en «Para empezar»');
+
+  await page.reload();
+  await expect(titles(page, 'Para empezar')).toHaveText(['El erizo']);
+  await expect(titles(page, 'Leemos')).toHaveText(['La ardilla', 'Sonidos']);
+  expect(state.calls).toEqual([
+    'POST /boards/b1/cards/f1/move {"sectionId":"s1","before":"f3"}',
+    'POST /boards/b1/cards/f1/move {"sectionId":"s1","before":null}',
+    'POST /boards/b1/cards/f1/move {"sectionId":"s1","before":"f3"}',
+    'POST /boards/b1/cards/f1/move {"sectionId":"s2","before":null}',
+    'POST /boards/b1/cards/f1/move {"sectionId":null,"before":null}',
+  ]);
+});
+
+/** Takes a card by its handle and leaves it at a point, slowly as a hand does */
+async function drag(page: Page, cardId: string, to: { x: number; y: number }) {
+  const handle = page.locator(`[data-id="${cardId}"] .handle`);
+  await handle.scrollIntoViewIfNeeded();
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 15 });
+  await page.waitForTimeout(250);
+  await page.mouse.move(to.x + 1, to.y + 1);
+  await page.waitForTimeout(100);
+  // The card goes with the pointer
+  const dragged = (await page.locator('.is-dragged .handle').boundingBox())!;
+  expect(Math.abs(dragged.x + dragged.width / 2 - to.x)).toBeLessThan(12);
+  expect(Math.abs(dragged.y + dragged.height / 2 - to.y)).toBeLessThan(12);
+  await page.mouse.up();
+}
+
+test('a card is dragged by its handle, in its column and to an empty one', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  const state = await fakeApi(page);
+  await openBoard(page);
+  const first = (await page.locator('[data-id="f1"]').boundingBox())!;
+  await drag(page, 'f3', { x: first.x + first.width - 40, y: first.y + 15 });
+  await expect(titles(page, 'Leemos')).toHaveText(['Sonidos', 'El erizo', 'La ardilla']);
+  await expect(said(page)).toHaveText('«Sonidos», 1 de 3 en «Leemos»');
+
+  const add = (await page.getByRole('button', { name: 'Añadir a «Jugamos»' }).boundingBox())!;
+  await drag(page, 'f2', { x: add.x + add.width / 2, y: add.y + 10 });
+  await expect(titles(page, 'Jugamos')).toHaveText(['La ardilla']);
+  await expect(titles(page, 'Leemos')).toHaveText(['Sonidos', 'El erizo']);
+  await expect(said(page)).toHaveText('«La ardilla», 1 de 1 en «Jugamos»');
+  // It has not opened what was being dragged
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(state.calls).toEqual([
+    'POST /boards/b1/cards/f3/move {"sectionId":"s1","before":"f1"}',
+    'POST /boards/b1/cards/f2/move {"sectionId":"s2","before":null}',
+  ]);
+});
+
+test('a move that is refused is explained and undone', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  state.refusals.push('Esa tarjeta ya no está.');
+  await choose(page, 'Opciones de «El erizo»', 'Bajar');
+  await expect(page.getByText('Esa tarjeta ya no está.')).toBeVisible();
+  await expect(titles(page, 'Leemos')).toHaveText(['El erizo', 'La ardilla', 'Sonidos']);
+  await expect(said(page)).toHaveText('');
+});
+
+test('sections are moved from their menu', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await choose(page, 'Opciones de la sección «Jugamos»', 'Mover antes');
+  await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Jugamos', 'Leemos']);
+  await expect(said(page)).toHaveText('Sección «Jugamos», 1 de 2');
+  await expect(page.locator('[data-id="s2"] .options')).toBeFocused();
+  await page.getByRole('button', { name: 'Opciones de la sección «Jugamos»' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Mover antes' })).toBeDisabled();
+  expect(state.calls).toEqual(['PATCH /boards/b1/sections/s2 {"index":0}']);
+});
+
+test('two moves in a row reach the API in order, and an older reading does not undo them', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await page.route('**/cards/*/move', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await route.fallback();
+  });
+  await choose(page, 'Opciones de «El erizo»', 'Bajar');
+  await choose(page, 'Opciones de «Sonidos»', 'Subir');
+  await expect(titles(page, 'Leemos')).toHaveText(['La ardilla', 'Sonidos', 'El erizo']);
+  expect(state.calls.length).toBeLessThan(2);
+  // While they are on their way, a section is created and the board is read again
+  await choose(page, 'Añadir', 'Nueva sección');
+  await page.getByRole('textbox', { name: 'Nombre' }).fill('Escribimos');
+  await page.keyboard.press('Enter');
+  await expect(column(page, 'Escribimos')).toBeVisible();
+  await expect(titles(page, 'Leemos')).toHaveText(['La ardilla', 'Sonidos', 'El erizo']);
+  expect(state.calls.filter((call) => call.includes('/move'))).toEqual([
+    'POST /boards/b1/cards/f1/move {"sectionId":"s1","before":"f3"}',
+    'POST /boards/b1/cards/f3/move {"sectionId":"s1","before":"f1"}',
+  ]);
+});
+
+test('after a move, the page does not jump back when the board is read again', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 500 });
+  await fakeApi(page);
+  await openBoard(page);
+  await page.route('**/cards/*/move', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.fallback();
+  });
+  await choose(page, 'Opciones de «El erizo»', 'Bajar');
+  await expect(page.locator('[data-id="f1"] .options')).toBeFocused();
+  const bottom = await page.evaluate(() => {
+    scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    return scrollY;
+  });
+  await expect(said(page)).not.toHaveText('');
+  await page.waitForTimeout(500);
+  await expect(page.locator('[data-id="f1"] .options')).toBeFocused();
+  expect(Math.abs((await page.evaluate(() => scrollY)) - bottom)).toBeLessThan(5);
+});
+
+test('leaving with moves on their way asks first', async ({ page }) => {
+  await fakeApi(page);
+  await openBoard(page);
+  const wouldAsk = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/cards/*/move', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  expect(await wouldAsk()).toBe(false);
+  await choose(page, 'Opciones de «El erizo»', 'Bajar');
+  await expect(titles(page, 'Leemos')).toHaveText(['La ardilla', 'El erizo', 'Sonidos']);
+  expect(await wouldAsk()).toBe(true);
+  release();
+  await expect.poll(wouldAsk).toBe(false);
+});

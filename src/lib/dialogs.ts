@@ -1,8 +1,17 @@
-/* Small dialogs made on the fly with dgonmej-ui: ask for one or two texts, or confirm something. */
+/* Small dialogs made on the fly with dgonmej-ui: ask for one or two texts, choose something, or confirm it. */
 import { messageOf } from './api.ts';
 
-type Field = { name: string; label: string; value?: string; type?: string; placeholder?: string; helper?: string };
-type TextField = HTMLElement & { value: string; error: string };
+type Field = {
+  name: string;
+  label: string;
+  value?: string;
+  type?: string;
+  placeholder?: string;
+  helper?: string;
+  /** With these, it is a list to choose from */
+  options?: { value: string; label: string }[];
+};
+type Input = HTMLElement & { value: string; error?: string; options?: Field['options'] };
 type Dialog = HTMLElement & { show(): void; close(value?: string): void };
 type Button = HTMLElement & { disabled: boolean };
 
@@ -24,9 +33,10 @@ export function ask({ heading, description, fields = [], action, danger = false,
     dialog.setAttribute('heading', heading);
     if (description) dialog.setAttribute('description', description);
 
-    const inputs = fields.map((field) => {
-      const input = document.createElement('dgonmej-ui-text-field') as TextField;
+    const inputs = fields.map(({ options, ...field }) => {
+      const input = document.createElement(options ? 'dgonmej-ui-select' : 'dgonmej-ui-text-field') as Input;
       for (const [name, value] of Object.entries(field)) if (value !== undefined && name !== 'value') input.setAttribute(name, value);
+      if (options) input.options = options;
       input.value = field.value ?? '';
       input.addEventListener('ui-input', () => (input.error = ''));
       return input;
@@ -81,7 +91,8 @@ export function ask({ heading, description, fields = [], action, danger = false,
     };
     accept.addEventListener('ui-click', submit);
     body.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter' || event.isComposing) return;
+      // On a list, Enter may open it
+      if (event.key !== 'Enter' || event.isComposing || (event.target as Element).matches('dgonmej-ui-select')) return;
       event.preventDefault();
       submit();
     });

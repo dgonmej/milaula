@@ -55,9 +55,9 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const messageOf = (error: unknown) =>
   error instanceof ApiError ? error.message : 'Algo ha fallado. Inténtalo de nuevo.';
 
-/** A request that changes something, with its data as JSON */
+/** A request that changes something, with its data as JSON. It gets there even if the page is left meanwhile. */
 export const send = <T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown) =>
-  api<T>(path, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+  api<T>(path, { method, keepalive: true, body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const boardPath = (id: string) => `/boards/${encodeURIComponent(id)}`;
 export const cardPath = (boardId: string, cardId: string) => `${boardPath(boardId)}/cards/${encodeURIComponent(cardId)}`;

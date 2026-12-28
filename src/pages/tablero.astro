@@ -62,6 +62,7 @@ const labels = [
   <input id="picker" type="file" multiple hidden />
   <Uploads />
   <Viewer />
+  <p id="announcer" class="announcer" aria-live="polite"></p>
   <dgonmej-ui-toast id="toast" placement="bottom"></dgonmej-ui-toast>
 </Base>
 
@@ -126,6 +127,38 @@ const labels = [
     display: flex;
     flex-direction: column;
     gap: var(--ui-space-5);
+  }
+  .columns :global(.cards) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-5);
+  }
+  /* Without cards it takes no room, not even that of the gap */
+  .columns :global(.cards:empty) {
+    margin-bottom: calc(var(--ui-space-5) * -1);
+  }
+  /* The place where the card would be left */
+  .columns :global(.is-placeholder) {
+    opacity: 0.35;
+  }
+  /* The one that goes with the pointer. SortableJS writes where it is on every step, so it cannot get there bit by bit */
+  .columns :global(.is-dragged) {
+    opacity: 1 !important;
+    transition: none !important;
+  }
+  .columns.is-sorting,
+  .columns.is-sorting :global(*) {
+    cursor: grabbing;
+  }
+  /* Only for screen readers */
+  .announcer {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .columns :global(.column.is-target) {
     outline: 3px dashed var(--ml-paper);

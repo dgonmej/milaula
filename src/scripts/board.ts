@@ -1,7 +1,8 @@
 /*
  * One board: draws its columns and cards from the templates of the page and handles everything that can be done with
- * them (add, see, rename, delete). After each change it is read again from the API, which is who knows.
+ * them (add, see, rename, move, delete). After each change it is read again from the API, which is who knows.
  */
+import Sortable from 'sortablejs';
 import {
   api,
   ApiError,
@@ -31,9 +32,12 @@ const status = find('#status');
 const columns = find('#columns');
 const picker = find<HTMLInputElement>('#picker');
 const toast = find<Toast>('#toast');
+const announcer = find('#announcer');
 const pins = ['red', 'blue', 'green', 'yellow'];
 const tilts = [-1, 1.2, 0.8, -1.4, 1, -0.6];
 const LOOSE = 'Para empezar';
+/** In the list of sections, where null cannot be a value */
+const LOOSE_VALUE = 'loose';
 
 const id = new URLSearchParams(location.search).get('id') ?? '';
 let board: Board;
@@ -54,9 +58,15 @@ function menu(selector: string, label: string, items: MenuItem[], actions: Recor
 
 let lastRead = 0;
 
-/** Drawing again would close a menu in use */
-async function menusClosed() {
-  while (columns.querySelector('dgonmej-ui-menu[open]')) await new Promise((resolve) => setTimeout(resolve, 100));
+/** The moves still on their way to the API, one after another: their order matters */
+let moving: Promise<unknown> = Promise.resolve();
+let movesLeft = 0;
+// Those still waiting would be lost on leaving the page: the browser asks first
+const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+
+/** Drawing again would close a menu in use or drop the card being dragged */
+async function nothingInUse() {
+  while (columns.querySelector('dgonmej-ui-menu[open]') || columns.classList.contains('is-sorting')) await new Promise((resolve) => setTimeout(resolve, 100));
 }
 
 /** What has the focus inside the columns, as a selector that also finds it once drawn again */
@@ -72,18 +82,27 @@ function focused() {
 /** Reads the board again and leaves the focus on the given card or section, or where it was */
 async function refresh(focusOn?: string) {
   const read = ++lastRead;
+  await moving;
   const latest = await api<Board>(boardPath(id));
-  await menusClosed();
-  // Another reading has started since: that one is newer
+  await nothingInUse();
+  // Another reading or a move has started since: what comes from it is newer
   if (read !== lastRead) return;
   board = latest;
-  const selector = focusOn ? `[data-id="${CSS.escape(focusOn)}"] :is(.open, .options)` : focused();
+  await draw(focusOn && `[data-id="${CSS.escape(focusOn)}"] :is(.open, .options)`);
+}
+
+/** Draws the board and leaves the focus on what is given, or where it was */
+async function draw(focusOn?: string) {
+  const selector = focusOn || focused();
+  // The components draw their buttons a moment later: until then the board keeps its height, or the page would move
+  columns.style.minHeight = `${columns.offsetHeight}px`;
   render();
+  await Promise.all([...columns.querySelectorAll<Ui>('dgonmej-ui-button, dgonmej-ui-menu')].map((part) => part.updateComplete));
+  columns.style.minHeight = '';
   const target = selector && document.querySelector<Ui>(selector);
   if (!target) return;
-  // The components draw their button a moment later
-  await target.updateComplete;
-  target.focus();
+  // Where it was, without moving the page: they may be looking at something else by now
+  target.focus({ preventScroll: !focusOn });
 }
 
 /** After a change that did work: if reading the board fails, that is the only thing to tell */
@@ -93,6 +112,74 @@ async function refreshOrSay(focusOn?: string) {
   } catch (error) {
     toast.show(messageOf(error), { variant: 'danger' });
   }
+}
+
+/**
+ * A move is seen at once and then sent. When the last one has been answered the board is read again, which also
+ * undoes on screen what the API has refused.
+ */
+async function move(apply: () => string, path: string, [method, body]: ['POST' | 'PATCH', unknown], itemId?: string) {
+  // The readings under way are from before
+  lastRead++;
+  const result = apply();
+  if (movesLeft++ === 0) addEventListener('beforeunload', warn);
+  const sent = moving.then(() => send(method, path, body));
+  moving = sent.catch(() => {});
+  draw(itemId && `[data-id="${CSS.escape(itemId)}"] .options`);
+  try {
+    await sent;
+    announcer.textContent = result;
+  } catch (error) {
+    toast.show(messageOf(error), { variant: 'danger' });
+  }
+  if (--movesLeft > 0) return;
+  removeEventListener('beforeunload', warn);
+  await refreshOrSay();
+}
+
+const titleOf = (section: Section) => section.name ?? LOOSE;
+
+/** Puts a card before another one of a section, or at its end; from the menu, the focus stays on it */
+function moveCard(card: CardItem, sectionId: string | null, before: string | null, keepFocus = true) {
+  const apply = () => {
+    const from = board.sections.find((section) => section.cards.includes(card))!;
+    from.cards.splice(from.cards.indexOf(card), 1);
+    let to = board.sections.find((section) => section.id === sectionId);
+    if (!to) board.sections.unshift((to = { id: null, name: null, cards: [] }));
+    const index = to.cards.findIndex(({ id }) => id === before);
+    to.cards.splice(index === -1 ? to.cards.length : index, 0, card);
+    // The loose files are only a column while there are any
+    board.sections = board.sections.filter((section) => section.id !== null || section.cards.length > 0);
+    return `«${baseName(card.name)}», ${to.cards.indexOf(card) + 1} de ${to.cards.length} en «${titleOf(to)}»`;
+  };
+  return move(apply, `${cardPath(id, card.id)}/move`, ['POST', { sectionId, before }], keepFocus ? card.id : undefined);
+}
+
+async function chooseSection(card: CardItem, places: { value: string; label: string }[]) {
+  let place = '';
+  const done = await ask({
+    heading: `Mover «${baseName(card.name)}»`,
+    fields: [{ name: 'place', label: 'Sección', value: places[0]!.value, options: places }],
+    action: 'Mover tarjeta',
+    run: async (values) => {
+      place = values.place!;
+    },
+  });
+  // Drawn again meanwhile: the card is another object
+  const current = board.sections.flatMap((section) => section.cards).find(({ id }) => id === card.id);
+  if (done && current) await moveCard(current, place === LOOSE_VALUE ? null : place, null);
+}
+
+/** index: its place among the sections, without counting the loose files */
+function moveSection(section: Section, index: number) {
+  const apply = () => {
+    const loose = board.sections.filter(({ id }) => id === null);
+    const sections = board.sections.filter((other) => other.id !== null && other !== section);
+    sections.splice(index, 0, section);
+    board.sections = [...loose, ...sections];
+    return `Sección «${titleOf(section)}», ${index + 1} de ${sections.length}`;
+  };
+  return move(apply, `${boardPath(id)}/sections/${encodeURIComponent(section.id!)}`, ['PATCH', { index }], section.id!);
 }
 
 function upload(sectionId: string | null, files: Iterable<File>) {
@@ -166,7 +253,17 @@ async function remove(heading: string, description: string, action: string, path
 
 /* ---------- Drawing ---------- */
 
-function cardElement(card: CardItem, i: number) {
+/** Each card keeps its pin and its tilt when it is moved */
+const looks = new Map<string, number>();
+
+function cardElement(card: CardItem, section: Section) {
+  const i = looks.get(card.id) ?? looks.size;
+  looks.set(card.id, i);
+  const index = section.cards.indexOf(card);
+  const places = [
+    ...(section.id === null ? [] : [{ value: LOOSE_VALUE, label: LOOSE }]),
+    ...board.sections.filter((other) => other.id && other !== section).map((other) => ({ value: other.id!, label: titleOf(other) })),
+  ];
   const { kind, what, viewer } = describe(card);
   const name = baseName(card.name);
   const element = clone(`template[data-card="${kind}"]`);
@@ -213,12 +310,18 @@ function cardElement(card: CardItem, i: number) {
       `Opciones de «${name}»`,
       [
         { value: 'rename', label: 'Cambiar nombre' },
+        { value: 'up', label: 'Subir', disabled: index === 0 },
+        { value: 'down', label: 'Bajar', disabled: index === section.cards.length - 1 },
+        { value: 'move', label: 'Mover a…', disabled: places.length === 0 },
         ...(card.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
         { separator: true },
         { value: 'delete', label: 'Borrar', icon: 'trash', destructive: true },
       ],
       {
         rename: () => rename('Cambiar nombre', path, name, card.id),
+        up: () => moveCard(card, section.id, section.cards[index - 1]!.id),
+        down: () => moveCard(card, section.id, section.cards[index + 2]?.id ?? null),
+        move: () => chooseSection(card, places),
         open: () => window.open(card.webUrl, '_blank', 'noopener'),
         delete: () =>
           remove(`Borrar «${name}»`, 'Irá a la papelera de OneDrive, de donde se puede recuperar.', 'Borrar tarjeta', path, 'Tarjeta borrada'),
@@ -231,8 +334,8 @@ function cardElement(card: CardItem, i: number) {
 
 const labelTrigger = (parent: HTMLElement, label: string) => parent.querySelector('.options')!.setAttribute('label', label);
 
-function sectionElement(section: Section, s: number, firstCard: number) {
-  const title = section.name ?? LOOSE;
+function sectionElement(section: Section, s: number) {
+  const title = titleOf(section);
   const column = document.createElement('section');
   column.className = 'column';
   column.dataset.section = section.id ?? '';
@@ -246,6 +349,8 @@ function sectionElement(section: Section, s: number, firstCard: number) {
   head.append(label);
   if (section.id) {
     head.dataset.id = section.id;
+    const named = board.sections.filter((other) => other.id);
+    const index = named.indexOf(section);
     const path = `${boardPath(id)}/sections/${encodeURIComponent(section.id)}`;
     const holder = document.createElement('div');
     holder.className = 'column-options paper';
@@ -255,11 +360,15 @@ function sectionElement(section: Section, s: number, firstCard: number) {
         `Opciones de la sección «${title}»`,
         [
           { value: 'rename', label: 'Cambiar nombre' },
+          { value: 'before', label: 'Mover antes', disabled: index === 0 },
+          { value: 'after', label: 'Mover después', disabled: index === named.length - 1 },
           { separator: true },
           { value: 'delete', label: 'Borrar sección', icon: 'trash', destructive: true, disabled: section.cards.length > 0 },
         ],
         {
           rename: () => rename('Cambiar nombre de la sección', path, title, section.id!),
+          before: () => moveSection(section, index - 1),
+          after: () => moveSection(section, index + 1),
           delete: () => remove(`Borrar «${title}»`, 'La sección está vacía.', 'Borrar sección', path, 'Sección borrada'),
         },
       ),
@@ -268,7 +377,11 @@ function sectionElement(section: Section, s: number, firstCard: number) {
     head.append(holder);
   }
   column.append(head);
-  column.append(...section.cards.map((card, i) => cardElement(card, firstCard + i)));
+  const cards = document.createElement('div');
+  cards.className = 'cards';
+  cards.append(...section.cards.map((card) => cardElement(card, section)));
+  column.append(cards);
+  sortables.push(sortable(cards));
 
   const add = menu('#add-tpl', `Añadir a «${title}»`, ADD_ITEMS, {
     files: () => chooseFiles(section.id),
@@ -284,6 +397,33 @@ const ADD_ITEMS: MenuItem[] = [
   { value: 'files', label: 'Subir archivos' },
   { value: 'link', label: 'Pegar enlace', icon: 'link' },
 ];
+
+let sortables: Sortable[] = [];
+
+/** Cards are dragged by their handle, inside a column or to another one */
+const sortable = (list: HTMLElement) =>
+  Sortable.create(list, {
+    group: 'cards',
+    handle: '.handle',
+    draggable: '.card',
+    animation: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 150,
+    ghostClass: 'is-placeholder',
+    fallbackClass: 'is-dragged',
+    // The same with the mouse as with the finger, and apart from the files dragged from the computer
+    forceFallback: true,
+    fallbackTolerance: 4,
+    // An empty column takes no room: around it also counts
+    emptyInsertThreshold: 60,
+    scrollSensitivity: 80,
+    onStart: () => columns.classList.add('is-sorting'),
+    onEnd: ({ item, from, to, oldIndex, newIndex }) => {
+      columns.classList.remove('is-sorting');
+      if (from === to && oldIndex === newIndex) return;
+      const card = board.sections.flatMap((section) => section.cards).find(({ id }) => id === item.dataset.id)!;
+      const next = item.nextElementSibling as HTMLElement | null;
+      moveCard(card, to.closest<HTMLElement>('.column')!.dataset.section || null, next?.dataset.id ?? null, false);
+    },
+  });
 
 /** Files dropped on a column from the computer */
 function acceptFiles(column: HTMLElement, sectionId: string | null) {
@@ -309,14 +449,9 @@ function acceptFiles(column: HTMLElement, sectionId: string | null) {
 function render() {
   document.title = `${board.name} | Milaula`;
   nameEl.textContent = board.name;
-  let cards = 0;
-  columns.replaceChildren(
-    ...board.sections.map((section, s) => {
-      const element = sectionElement(section, s, cards);
-      cards += section.cards.length;
-      return element;
-    }),
-  );
+  for (const old of sortables) old.destroy();
+  sortables = [];
+  columns.replaceChildren(...board.sections.map(sectionElement));
   status.hidden = board.sections.length > 0;
   status.textContent = 'Este tablero está vacío. Con «Añadir» puedes crear una sección o subir archivos.';
 }
