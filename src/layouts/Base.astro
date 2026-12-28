@@ -20,7 +20,8 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
 ---
 
 <!doctype html>
-<html lang="es">
+{/* Light on purpose: without it, a system in dark mode puts the dark colours of dgonmej-ui over this theme */}
+<html lang="es" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -38,6 +39,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     <meta property="og:locale" content="es_ES" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#fffdf6" />
+    <meta name="color-scheme" content="light" />
   </head>
   <body>
     <a class="skip" href="#contenido">Saltar al contenido</a>

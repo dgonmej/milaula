@@ -135,6 +135,8 @@ const tone = tones[kind];
   @media (max-width: 30rem) {
     .tools {
       flex-direction: column;
+      /* Into the padding of the sheet, or two buttons would leave an empty strip under a short card */
+      margin-block: calc(var(--ui-space-3) * -1);
     }
   }
   h3 {

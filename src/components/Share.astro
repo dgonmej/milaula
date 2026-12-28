@@ -90,4 +90,11 @@
   .actions > :global([hidden]) {
     display: none;
   }
+  /* As in the other dialogs: on phones the buttons fill their row */
+  @media (max-width: 479px) {
+    .actions > :global(*) {
+      display: grid;
+      flex: 1 1 auto;
+    }
+  }
 </style>
