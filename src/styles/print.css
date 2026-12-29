@@ -62,6 +62,18 @@
   #print-sheet section > .print-card:nth-of-type(even) {
     margin-right: 0;
   }
+  /* The steps of a timeline, one under another with the line at their side */
+  #print-sheet.is-timeline .print-card {
+    display: block;
+    width: auto;
+    margin-right: 0;
+    border-left: 5px solid var(--ml-accent);
+  }
+  .print-card .print-step {
+    margin: 0 0 var(--ui-space-1);
+    font-weight: 700;
+    color: var(--ml-accent-ink);
+  }
   .print-card[data-color='yellow'] {
     background: var(--ml-note-yellow);
   }

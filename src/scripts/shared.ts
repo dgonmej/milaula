@@ -7,6 +7,7 @@ import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { canRetry, pageLoading, retryButton } from '../lib/loading.ts';
 import { pictogramImage, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
+import { numberSteps } from '../lib/timeline.ts';
 import { view } from '../lib/viewer.ts';
 import { inReadingOrder, layOut } from './wall.ts';
 
@@ -114,6 +115,7 @@ function draw(board: SharedBoard) {
 
   columns.classList.toggle('is-easy', easyRead);
   columns.classList.toggle('is-wall', wall && !easyRead);
+  columns.classList.toggle('is-timeline', board.layout === 'timeline');
   if (wall && easyRead) {
     // One card under another, in the order the wall is read
     const list = document.createElement('div');
@@ -132,6 +134,7 @@ function draw(board: SharedBoard) {
     columns.replaceChildren(
       ...sections.map((section, s) => sectionElement(section, section.cards.map((card) => cardElement(card, i++)), s)),
     );
+    if (board.layout === 'timeline') numberSteps(columns);
   }
 
   showCredits([...(wall ? [] : sections), ...all].some(({ pictogram }) => pictogram));

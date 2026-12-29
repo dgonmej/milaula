@@ -15,6 +15,7 @@ import {
   type Board,
   type CardColor,
   type CardItem,
+  type Layout,
 } from '../lib/api.ts';
 import type { Details } from '../lib/catalog.ts';
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
@@ -27,6 +28,7 @@ import { present } from '../lib/present.ts';
 import { printable, printBoard } from '../lib/print.ts';
 import { recordAudio } from '../lib/recorder.ts';
 import { share } from '../lib/share.ts';
+import { numberSteps } from '../lib/timeline.ts';
 import { enqueue } from '../lib/upload-queue.ts';
 import { uploadFile } from '../lib/upload.ts';
 import { view } from '../lib/viewer.ts';
@@ -561,7 +563,7 @@ function putOnWall(cardId: string, place: Place, said: string) {
 /** A change of how the whole board is seen: one at a time */
 let changing = false;
 
-async function change(body: { layout: 'columns' | 'wall' } | { easyRead: boolean }, done: () => void) {
+async function change(body: { layout: Layout } | { easyRead: boolean }, done: () => void) {
   if (changing) return;
   changing = true;
   forgetFailure();
@@ -579,8 +581,14 @@ async function change(body: { layout: 'columns' | 'wall' } | { easyRead: boolean
   }
 }
 
-const changeLayout = (layout: 'columns' | 'wall') =>
-  change({ layout }, () => (announcer.textContent = layout === 'wall' ? 'El tablero se ve como muro' : 'El tablero se ve en columnas'));
+/** How each layout is offered in the menu and said once it is chosen */
+const LAYOUTS: Record<Layout, { label: string; icon: string; said: string }> = {
+  columns: { label: 'Ver en columnas', icon: 'list', said: 'El tablero se ve en columnas' },
+  wall: { label: 'Ver como muro', icon: 'sliders', said: 'El tablero se ve como muro' },
+  timeline: { label: 'Ver como línea de tiempo', icon: 'clock', said: 'El tablero se ve como línea de tiempo' },
+};
+
+const changeLayout = (layout: Layout) => change({ layout }, () => (announcer.textContent = LAYOUTS[layout].said));
 
 const changeEasyRead = (easyRead: boolean) =>
   change({ easyRead }, () =>
@@ -818,7 +826,9 @@ function render() {
   for (const old of sortables) old.destroy();
   sortables = [];
   resized.disconnect();
+  const timeline = board.layout === 'timeline';
   columns.classList.toggle('is-wall', isWall());
+  columns.classList.toggle('is-timeline', timeline);
   if (isWall()) {
     const list = inReadingOrder(allCards());
     const elements = list.map((card) => cardElement(card, wallMoves(card, list)));
@@ -829,6 +839,7 @@ function render() {
   } else {
     columns.style.height = '';
     columns.replaceChildren(...board.sections.map(sectionElement));
+    if (timeline) numberSteps(columns);
   }
   const empty = isWall() ? allCards().length === 0 : board.sections.length === 0;
   status.hidden = !empty;
@@ -859,6 +870,7 @@ try {
     details: editDetails,
     wall: () => changeLayout('wall'),
     columns: () => changeLayout('columns'),
+    timeline: () => changeLayout('timeline'),
     easy: () => changeEasyRead(true),
     normal: () => changeEasyRead(false),
     duplicate,
@@ -876,7 +888,9 @@ try {
     // Grouped by what one is after: see, share, change
     optionsMenu.items = [
       { value: 'present', label: 'Presentar', icon: 'play', disabled: empty },
-      isWall() ? { value: 'columns', label: 'Ver en columnas', icon: 'list' } : { value: 'wall', label: 'Ver como muro', icon: 'sliders' },
+      ...Object.entries(LAYOUTS)
+        .filter(([layout]) => layout !== (board.layout ?? 'columns'))
+        .map(([value, { label, icon }]) => ({ value, label, icon })),
       board.easyRead ? { value: 'normal', label: 'Quitar lectura fácil', icon: 'eye-off' } : { value: 'easy', label: 'Poner lectura fácil', icon: 'eye' },
       { separator: true },
       { value: 'share', label: 'Compartir…', icon: 'link' },

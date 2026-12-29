@@ -31,14 +31,16 @@ export type CardItem = {
 
 export type CardColor = 'yellow' | 'blue' | 'green' | 'pink' | 'purple';
 
+export type Layout = 'columns' | 'wall' | 'timeline';
+
 export type Board = {
   id: string;
   name: string;
   webUrl?: string;
   /** Changes with anything inside its folder in OneDrive; missing if the API does not know it yet */
   version?: string;
-  /** Sections as columns, or free cards on a wall */
-  layout?: 'columns' | 'wall';
+  /** Sections as columns, free cards on a wall, or numbered steps in the order of the columns */
+  layout?: Layout;
   /** What the pupils see (the secret link and the presentation), bigger and plainer */
   easyRead?: boolean;
   sections: { id: string | null; name: string | null; pictogram?: number; cards: CardItem[] }[];

@@ -89,6 +89,16 @@ function make(boardId: string, board: Board) {
   };
 
   element.append(el('h1', 'hand', board.name));
+  // A timeline is read from top to bottom: one numbered card per row
+  const timeline = board.layout === 'timeline';
+  element.classList.toggle('is-timeline', timeline);
+  let steps = 0;
+  const entry = (item: CardItem) => {
+    const box = card(item);
+    if (timeline) box.prepend(el('p', 'print-step', `Paso ${++steps}`));
+    return box;
+  };
+  const inRow = timeline ? 1 : 2;
   for (const section of board.sections) {
     const block = el('section');
     const title = el('h2', 'hand');
@@ -96,8 +106,8 @@ function make(boardId: string, board: Board) {
     title.append(section.name ?? 'Para empezar');
     // The title goes with the first row, not alone at the foot of a page
     const start = el('div', 'print-start');
-    start.append(title, ...section.cards.slice(0, 2).map(card));
-    block.append(start, ...section.cards.slice(2).map(card));
+    start.append(title, ...section.cards.slice(0, inRow).map(entry));
+    block.append(start, ...section.cards.slice(inRow).map(entry));
     element.append(block);
   }
   if (board.sections.length === 0) element.append(el('p', '', 'Este tablero está vacío.'));

@@ -72,6 +72,62 @@
   }
 }
 
+/* The timeline: one stage under another, straight, with the number of each card on a line at their side */
+.columns.is-timeline {
+  --step-size: 2.25rem;
+  --step-gutter: 2.75rem;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: calc(44rem + var(--step-gutter));
+  margin-inline: auto;
+  padding-inline-start: var(--step-gutter);
+}
+.columns.is-timeline::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--step-size) / 2 - 2px);
+  width: 4px;
+  background: var(--ml-accent);
+  border-radius: var(--ui-radius-pill);
+}
+.columns.is-timeline .card,
+.columns.is-timeline .label {
+  transform: none;
+}
+.columns.is-timeline .step {
+  position: absolute;
+  top: var(--ui-space-4);
+  left: calc(var(--step-gutter) * -1);
+  display: grid;
+  place-items: center;
+  width: var(--step-size);
+  height: var(--step-size);
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--ml-accent);
+  border-radius: 50%;
+}
+@media (min-width: 48rem) {
+  .columns.is-timeline {
+    --step-size: 3rem;
+    --step-gutter: 4.5rem;
+  }
+}
+/* Little width is left: the title goes below the icon and the tools */
+@media (max-width: 30rem) {
+  .columns.is-timeline .card .tools {
+    flex-direction: row;
+    margin-block: calc(var(--ui-space-3) * -1) 0;
+    margin-inline-start: auto;
+  }
+  .columns.is-timeline .card .text {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+
 /* Pictograms (ML-06), always on white, as they were drawn for */
 .pictogram {
   display: block;
