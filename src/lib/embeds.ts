@@ -18,6 +18,12 @@ function seconds(time: string | null) {
   return Number(h ?? 0) * 3600 + Number(m ?? 0) * 60 + Number(s ?? 0);
 }
 
+/** If it is a page of YouTube with no video to show here (a search, a channel, a list): it will open on its own */
+export function isYouTubePage(address: string) {
+  const host = URL.canParse(address) ? new URL(address).hostname.replace(/^(www|m|music)\./, '') : '';
+  return ['youtube.com', 'youtu.be'].includes(host) && !embedOf(address);
+}
+
 export function embedOf(address?: string): Embed | undefined {
   if (!address || !URL.canParse(address)) return undefined;
   const url = new URL(address);

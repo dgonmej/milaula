@@ -239,6 +239,18 @@ dgonmej-ui-menu::part(menu) {
   }
 }
 
+.dialog-notice {
+  margin: 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  background: var(--ml-note-yellow);
+  border-radius: var(--ui-radius-sm);
+  font-size: var(--ui-font-size-subhead);
+}
+/* It stays there for screen readers, without taking a gap of the dialog */
+.dialog-notice:empty {
+  position: absolute;
+  padding: 0;
+}
 .dialog-error {
   margin: 0;
   padding: var(--ui-space-2) var(--ui-space-3);
