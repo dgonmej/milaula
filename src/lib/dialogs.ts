@@ -10,9 +10,11 @@ type Field = {
   placeholder?: string;
   helper?: string;
   /** With these, it is a list to choose from */
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; disabled?: boolean }[];
   /** A box for several lines */
   multiline?: boolean;
+  /** It can be left empty */
+  optional?: boolean;
   maxlength?: string;
 };
 type Input = HTMLElement & { value: string; error?: string; options?: Field['options'] };
@@ -39,7 +41,7 @@ export function ask({ heading, description, fields = [], extra, action, danger =
     dialog.setAttribute('heading', heading);
     if (description) dialog.setAttribute('description', description);
 
-    const inputs = fields.map(({ options, multiline, ...field }) => {
+    const inputs = fields.map(({ options, multiline, optional, ...field }) => {
       const tag = options ? 'dgonmej-ui-select' : multiline ? 'dgonmej-ui-textarea' : 'dgonmej-ui-text-field';
       const input = document.createElement(tag) as Input;
       for (const [name, value] of Object.entries(field)) if (value !== undefined && name !== 'value') input.setAttribute(name, value);
@@ -74,7 +76,7 @@ export function ask({ heading, description, fields = [], extra, action, danger =
     const submit = async () => {
       if (sending || done) return;
       const values = Object.fromEntries(inputs.map((input, i) => [fields[i]!.name, input.value.trim()]));
-      const empty = inputs.find((input) => !input.value.trim());
+      const empty = inputs.find((input, i) => !input.value.trim() && !fields[i]!.optional);
       if (empty) {
         empty.error = 'Rellena este dato.';
         empty.focus();

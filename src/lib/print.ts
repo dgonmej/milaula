@@ -83,7 +83,7 @@ function make(boardId: string, board: Board) {
     else {
       const page = webAddress(item.link);
       box.append(el('h3', '', baseName(item.name)));
-      box.append(el('p', 'print-detail', page ? `Enlace a ${site(page)}: ${page}` : `${what}, ${size(item.size)}`));
+      box.append(el('p', 'print-detail', page ? `${viewer ? what : `Enlace a ${site(page)}`}: ${page}` : `${what}, ${size(item.size)}`));
     }
     return box;
   };

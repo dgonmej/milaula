@@ -29,7 +29,7 @@ Un tablero se ve en columnas, como muro o como línea de tiempo (opciones del ta
 
 «Imprimir o guardar en PDF» (opciones del tablero) abre el diálogo de imprimir del navegador con una hoja A4 hecha aparte (`src/lib/print.ts`): secciones y tarjetas en el orden de las columnas, también en un muro, con las fotos y los pictogramas.
 
-Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Word, PowerPoint y Excel se ven con el visor de Microsoft, incrustado: la API da un pase de 10 minutos para ese archivo y no se carga nada de Microsoft hasta abrir la tarjeta. Las direcciones de OneDrive y del visor están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.
+Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Word, PowerPoint y Excel se ven con el visor de Microsoft, incrustado: la API da un pase de 10 minutos para ese archivo y no se carga nada de Microsoft hasta abrir la tarjeta. Los vídeos de YouTube y Vimeo y los archivos públicos de Google Drive también se ven dentro (`src/lib/embeds.ts`) y no se les pide nada hasta abrirlos; las demás webs son tarjetas con su imagen, que da la API, y se abren aparte. Las direcciones de OneDrive, del visor y de esos servicios están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.
 
 ## Comprobar
 

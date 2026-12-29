@@ -11,13 +11,37 @@ import Label from '../components/Label.astro';
 <Base>
   <a slot="actions" class="enter" href="/entrar/">Entrar</a>
 
-  <section class="intro paper" aria-labelledby="titulo">
-    <h1 id="titulo" class="hand">Tableros de corcho para tu clase</h1>
-    <p>
-      Ordena los cuentos, fichas, vídeos y juegos de cada unidad en tarjetas, como en el corcho del aula. Los archivos se
-      quedan en tu OneDrive y el tablero se puede proyectar o compartir con el alumnado.
-    </p>
-    <p class="soon">Estamos preparándolo. Si ya tienes cuenta, <a href="/entrar/">entra</a>; si no, abajo tienes un tablero de ejemplo.</p>
+  {/* The blackboard over the cork: what Milaula is, not one more thing pinned to it */}
+  <section class="intro" aria-labelledby="titulo">
+    <div class="slate">
+      <div class="words">
+        <h1 id="titulo" class="hand">Tableros de corcho para tu <span class="underlined">clase</span></h1>
+        <p>
+          Ordena los cuentos, fichas, vídeos y juegos de cada unidad en tarjetas, como en el corcho del aula. Los archivos se
+          quedan en tu OneDrive y el tablero se puede proyectar o compartir con el alumnado.
+        </p>
+        <p class="soon">Estamos preparándolo. Si ya tienes cuenta, <a href="/entrar/">entra</a>; si no, abajo tienes un tablero de ejemplo.</p>
+      </div>
+      {/* Drawn with chalk: a board with its cards, the sun and a leaf */}
+      <svg class="drawing" viewBox="0 0 320 220" aria-hidden="true" focusable="false" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke="var(--ml-chalk)">
+          <path d="M46 62 C110 58 200 60 262 61 C265 100 264 150 262 190 C190 193 110 191 47 189 C44 150 45 100 46 62 Z" />
+          <path d="M70 90 L126 88 L127 128 L71 130 Z" />
+          <path d="M80 144 L136 146 L135 174 L79 173 Z" />
+          <path d="M180 142 L238 140 L239 174 L181 175 Z" />
+          <path d="M92 156 L122 157 M193 154 L226 153 M194 164 L214 163" stroke-width="3" />
+        </g>
+        <path d="M166 84 L236 87 L234 126 L165 123 Z" stroke="var(--ml-chalk-pink)" />
+        <path d="M193 95 L211 106 L192 115 Z" stroke="var(--ml-chalk-pink)" />
+        <path d="M84 118 L94 104 L102 113 L109 106 L117 117" stroke="var(--ml-chalk-blue)" />
+        <g stroke="var(--ml-chalk-yellow)">
+          <path d="M278 22 C290 21 298 30 297 40 C296 51 287 57 277 56 C267 55 260 47 261 38 C262 29 268 23 278 22 Z" />
+          <path d="M278 11 L278 5 M301 18 L306 13 M309 40 L315 40 M301 62 L305 67 M254 18 L250 13" />
+        </g>
+        <path d="M14 46 C8 26 22 10 44 8 C46 30 36 46 14 46 Z M8 54 C16 40 26 28 36 18" stroke="var(--ml-chalk-green)" />
+      </svg>
+    </div>
+    <div class="ledge" aria-hidden="true"><span></span><span></span><span></span></div>
   </section>
 
   <section class="board" aria-labelledby="ejemplo">
@@ -69,22 +93,89 @@ import Label from '../components/Label.astro';
     transform: scale(0.97);
   }
   .intro {
-    max-width: 44rem;
-    margin: 0 auto var(--ui-space-8);
-    padding: var(--ui-space-6) var(--ui-space-5);
-    transform: rotate(-0.5deg);
+    margin-bottom: var(--ui-space-8);
+  }
+  .slate {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-8);
+    padding: clamp(var(--ui-space-5), 4vw, 3.5rem);
+    color: var(--ml-chalk);
+    background:
+      /* Where it has been wiped with the duster */
+      radial-gradient(60% 90% at 75% 20%, rgb(255 255 255 / 0.07), transparent),
+      radial-gradient(50% 70% at 15% 95%, rgb(255 255 255 / 0.05), transparent),
+      var(--ml-slate);
+    border: 10px solid var(--ml-frame);
+    border-radius: var(--ml-radius-paper);
+    box-shadow: var(--ml-shadow-paper);
+  }
+  .words {
+    flex: 1;
+    min-width: 0;
   }
   .intro h1 {
-    font-size: clamp(2.25rem, 7vw, 3.25rem);
+    font-size: clamp(2.5rem, 6.5vw, 4.5rem);
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .underlined {
+    text-decoration: underline 0.07em var(--ml-chalk-yellow);
+    text-underline-offset: 0.14em;
+    text-decoration-skip-ink: none;
   }
   .intro p {
-    margin: var(--ui-space-4) 0 0;
-    max-width: 38rem;
-    font-size: 1.0625rem;
+    margin: var(--ui-space-5) 0 0;
+    max-width: 40rem;
+    font-size: clamp(1.0625rem, 1.6vw, 1.1875rem);
   }
   .intro .soon {
-    color: var(--ml-ink-soft);
+    margin-top: var(--ui-space-4);
     font-size: var(--ui-font-size-subhead);
+  }
+  .intro a {
+    color: var(--ml-chalk-yellow);
+    font-weight: 600;
+  }
+  .intro a:focus-visible {
+    outline-color: var(--ml-chalk-yellow);
+  }
+  .drawing {
+    display: none;
+    flex: none;
+    width: 34%;
+    max-width: 24rem;
+  }
+  /* The ledge under the blackboard, with the chalks */
+  .ledge {
+    display: flex;
+    align-items: flex-end;
+    gap: var(--ui-space-3);
+    width: min(16rem, 60%);
+    height: 14px;
+    margin: 0 auto;
+    padding: 0 var(--ui-space-5) 5px;
+    background: linear-gradient(var(--ml-frame), var(--ml-frame)) bottom / 100% 6px no-repeat;
+    border-radius: 0 0 4px 4px;
+  }
+  .ledge span {
+    width: 2.25rem;
+    height: 7px;
+    background: var(--ml-paper);
+    border-radius: 3px;
+    box-shadow: 0 1px 2px rgb(140 40 90 / 0.3);
+  }
+  .ledge span:nth-child(2) {
+    width: 1.5rem;
+    background: var(--ml-chalk-yellow);
+  }
+  .ledge span:nth-child(3) {
+    background: var(--ml-chalk-blue);
+  }
+  @media (min-width: 56rem) {
+    .drawing {
+      display: block;
+    }
   }
 
   .board-head {

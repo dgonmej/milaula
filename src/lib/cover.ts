@@ -2,15 +2,12 @@
  * What is asked about a board besides its name (ML-31), for the dialogs of lib/dialogs.ts: subject and school year as
  * lists, and the cover colour and pictogram below them.
  */
-import { COVER_COLORS, GRADES, SUBJECTS, type CoverColor, type Details, type Grade, type Subject } from './catalog.ts';
+import { choices, COVER_COLORS, GRADES, SUBJECTS, type CoverColor, type Details, type Grade, type Subject } from './catalog.ts';
 import { choosePictogram, pictogramImage, pictogramUrl } from './pictograms.ts';
 
 const NONE = 'none';
 const chosen = <T extends string>(value: string | undefined) => (value && value !== NONE ? (value as T) : undefined);
-const options = (list: Record<string, string>, none: string) => [
-  { value: NONE, label: none },
-  ...Object.entries(list).map(([value, label]) => ({ value, label })),
-];
+const options = (list: Record<string, string>, none: string) => choices(list, { value: NONE, label: none });
 
 /** name() is what the board is called so far, to look for its pictogram */
 export function coverForm(current: Details, name: () => string) {
