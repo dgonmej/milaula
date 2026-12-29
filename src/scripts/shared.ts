@@ -3,6 +3,7 @@
  * but /api/shared/<token>.
  */
 import { api, ApiError, messageOf, type Board, type CardItem } from '../lib/api.ts';
+import { columnsNav } from '../lib/columns-nav.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { canRetry, pageLoading, retryButton } from '../lib/loading.ts';
 import { pictogramImage, showCredits } from '../lib/pictograms.ts';
@@ -21,6 +22,7 @@ const find = <T extends HTMLElement>(selector: string) => document.querySelector
 const nameEl = find('#board-name');
 const status = find('#status');
 const columns = find('#columns');
+columnsNav(columns);
 const pins = ['red', 'blue', 'green', 'yellow'];
 const tilts = [-1, 1.2, 0.8, -1.4, 1, -0.6];
 

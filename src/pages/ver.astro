@@ -19,16 +19,19 @@ const labels = [
   { color: 'green', tape: 'blue' },
   { color: 'pink', tape: 'yellow' },
 ] as const;
+import ColumnsNav from '../components/ColumnsNav.astro';
+import Icon from '../components/Icon.astro';
 ---
 
 <Base title="Tablero compartido" description="Un tablero de Milaula." unlisted>
   <div class="board-head paper">
     <h1 id="board-name" class="hand"><span class="later">Cargando…</span></h1>
-    <dgonmej-ui-button id="present" hidden>Presentar</dgonmej-ui-button>
+    <dgonmej-ui-button id="present" hidden><Icon name="play" />Presentar</dgonmej-ui-button>
   </div>
 
   <p id="status" class="status paper" role="status" hidden></p>
   <Skeleton />
+  <ColumnsNav />
   <div id="columns" class="columns"></div>
   <Credits slot="credits" />
 

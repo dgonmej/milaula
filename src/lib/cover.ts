@@ -3,6 +3,7 @@
  * lists, and the cover colour and pictogram below them.
  */
 import { choices, COVER_COLORS, GRADES, SUBJECTS, type CoverColor, type Details, type Grade, type Subject } from './catalog.ts';
+import { icon } from './icons.ts';
 import { choosePictogram, pictogramImage, pictogramUrl } from './pictograms.ts';
 
 const NONE = 'none';
@@ -44,7 +45,7 @@ export function coverForm(current: Details, name: () => string) {
   pick.className = 'retry';
   const draw = () => {
     preview.replaceChildren(...(pictogram ? [pictogramImage(pictogramUrl(pictogram))] : []));
-    pick.textContent = pictogram ? 'Cambiar pictograma…' : 'Elegir pictograma…';
+    pick.replaceChildren(icon('image'), pictogram ? 'Cambiar pictograma…' : 'Elegir pictograma…');
     // Seen inside this dialog, so its licence is named here too
     note.hidden = !pictogram;
   };

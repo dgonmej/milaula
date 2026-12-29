@@ -335,6 +335,21 @@ canvas:not([data-ready]):not([data-ready]):not([data-ready]) {
   animation: ml-shimmer 1.4s linear infinite;
 }
 
+.button-icon {
+  flex: none;
+}
+/* An icon beside its words, in what is not a dgonmej-ui button, which already does it */
+.with-icon,
+.retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+}
+.with-icon[hidden],
+.retry[hidden] {
+  display: none;
+}
 .retry {
   min-height: 44px;
   padding: 0 var(--ui-space-4);

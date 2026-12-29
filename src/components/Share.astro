@@ -1,5 +1,6 @@
 ---
 /* The secret link of a board and its QR (src/lib/share.ts fills it in). */
+import Icon from './Icon.astro';
 ---
 
 <dialog id="share" class="share" aria-labelledby="share-title">
@@ -9,14 +10,14 @@
   <div id="share-link" class="link" hidden>
     <label for="share-address">Enlace</label>
     <input id="share-address" type="text" readonly />
-    <dgonmej-ui-button id="share-copy">Copiar enlace</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-copy"><Icon name="copy" />Copiar enlace</dgonmej-ui-button>
     <div id="share-qr" class="qr" role="img" aria-label="Código QR del enlace"></div>
   </div>
   <div class="actions">
-    <dgonmej-ui-button id="share-create" hidden>Crear enlace</dgonmej-ui-button>
-    <dgonmej-ui-button id="share-change" variant="secondary" hidden>Cambiar enlace</dgonmej-ui-button>
-    <dgonmej-ui-button id="share-cancel" variant="danger" hidden>Anular enlace</dgonmej-ui-button>
-    <dgonmej-ui-button id="share-close" variant="secondary">Cerrar</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-create" hidden><Icon name="link" />Crear enlace</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-change" variant="secondary" hidden><Icon name="refresh-cw" />Cambiar enlace</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-cancel" variant="danger" hidden><Icon name="unlink" />Anular enlace</dgonmej-ui-button>
+    <dgonmej-ui-button id="share-close" variant="secondary"><Icon name="x" />Cerrar</dgonmej-ui-button>
   </div>
 </dialog>
 

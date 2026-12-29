@@ -9,6 +9,7 @@ import UserBar from '../components/UserBar.astro';
 import Skeleton from '../components/Skeleton.astro';
 import Credits from '../components/Credits.astro';
 import Pictograms from '../components/Pictograms.astro';
+import Icon from '../components/Icon.astro';
 ---
 
 <Base title="Tus tableros" description="Los tableros de Milaula.">
@@ -16,7 +17,7 @@ import Pictograms from '../components/Pictograms.astro';
 
   <div class="head paper">
     <h1 class="hand">Tus tableros</h1>
-    <dgonmej-ui-button id="create" hidden>Crear tablero</dgonmej-ui-button>
+    <dgonmej-ui-button id="create" hidden><Icon name="plus" />Crear tablero</dgonmej-ui-button>
   </div>
 
   <p id="status" class="status paper" role="status" hidden></p>
@@ -36,7 +37,7 @@ import Pictograms from '../components/Pictograms.astro';
     </label>
     <p class="found">
       <span id="found" role="status"></span>
-      <button id="clear" type="button" class="retry" hidden>Quitar filtros</button>
+      <button id="clear" type="button" class="retry" hidden><Icon name="filter-x" />Quitar filtros</button>
     </p>
   </search>
   <p id="nothing" class="status paper" hidden>Ningún tablero coincide. Prueba con otro nombre o quita los filtros.</p>
@@ -83,6 +84,7 @@ import Pictograms from '../components/Pictograms.astro';
       fields: [{ name: 'name', label: 'Nombre', placeholder: 'El bosque en otoño' }, ...cover.fields],
       extra: cover.element,
       action: 'Crear tablero',
+      actionIcon: 'plus',
       run: async (values) => {
         // What is not chosen is not sent
         id = (await send<{ id: string }>('POST', '/boards', { name: values.name, ...cover.read(values) })).id;

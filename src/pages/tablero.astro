@@ -24,31 +24,33 @@ const labels = [
   { color: 'green', tape: 'blue' },
   { color: 'pink', tape: 'yellow' },
 ] as const;
+import ColumnsNav from '../components/ColumnsNav.astro';
+import Icon from '../components/Icon.astro';
 ---
 
 <Base title="Tablero" description="Un tablero de Milaula.">
   <UserBar slot="actions" />
 
-  <p class="back"><a href="/tableros/">Volver a tus tableros</a></p>
+  <p class="back"><a href="/tableros/"><Icon name="arrow-left" />Volver a tus tableros</a></p>
 
   <div class="board-head paper">
     <h1 id="board-name" class="hand" tabindex="-1"><span class="later">Cargando…</span></h1>
     <div id="board-options" class="board-options" hidden>
       {/* The most used, in sight where they fit; they are also in the menu */}
-      <dgonmej-ui-button id="board-present" class="shortcut" variant="secondary">Presentar</dgonmej-ui-button>
-      <dgonmej-ui-button id="board-share" class="shortcut" variant="secondary">Compartir</dgonmej-ui-button>
+      <dgonmej-ui-button id="board-present" class="shortcut" variant="secondary"><Icon name="play" />Presentar</dgonmej-ui-button>
+      <dgonmej-ui-button id="board-share" class="shortcut" variant="secondary"><Icon name="share-2" />Compartir</dgonmej-ui-button>
     </div>
   </div>
 
   {/* By school year, subject and support level (ML-18); only once some card has any */}
   <div id="card-filter" class="card-filter" hidden>
     <details class="paper">
-      <summary>Filtrar tarjetas</summary>
+      <summary><Icon name="filter" />Filtrar tarjetas</summary>
       <div id="filter-groups" class="filter-groups"></div>
     </details>
     <p id="filter-notice" class="filter-notice paper" hidden>
       <span><span id="filter-count"></span> Quita el filtro para moverlas.</span>
-      <button id="filter-clear" type="button" class="retry">Quitar filtro</button>
+      <button id="filter-clear" type="button" class="retry"><Icon name="filter-x" />Quitar filtro</button>
     </p>
   </div>
 
@@ -56,6 +58,7 @@ const labels = [
   {/* How a duplication of the board goes */}
   <p id="copy-notice" class="status copy-notice paper" role="status" hidden></p>
   <Skeleton />
+  <ColumnsNav />
   <div id="columns" class="columns"></div>
   <Credits slot="credits" />
 
@@ -79,7 +82,7 @@ const labels = [
   {/* Each menu has its own button: the board's says it in words, a section's has sliders and a card's the dots */}
   <template id="board-menu-tpl">
     <dgonmej-ui-menu placement="bottom-end">
-      <dgonmej-ui-button slot="trigger" class="options" variant="ghost">Opciones</dgonmej-ui-button>
+      <dgonmej-ui-button slot="trigger" class="options" variant="ghost"><Icon name="settings" />Opciones</dgonmej-ui-button>
     </dgonmej-ui-menu>
   </template>
   <template id="section-menu-tpl">
@@ -91,12 +94,12 @@ const labels = [
   </template>
   <template id="add-tpl">
     <dgonmej-ui-menu class="add-menu">
-      <button slot="trigger" type="button" class="add">Añadir</button>
+      <button slot="trigger" type="button" class="add"><Icon name="plus" />Añadir</button>
     </dgonmej-ui-menu>
   </template>
   <template id="board-add-tpl">
     <dgonmej-ui-menu>
-      <dgonmej-ui-button slot="trigger">Añadir</dgonmej-ui-button>
+      <dgonmej-ui-button slot="trigger"><Icon name="plus" />Añadir</dgonmej-ui-button>
     </dgonmej-ui-menu>
   </template>
 
@@ -124,6 +127,7 @@ const labels = [
   .back a {
     display: inline-flex;
     align-items: center;
+    gap: var(--ui-space-2);
     min-height: 44px;
     padding: 0 var(--ui-space-3);
     background: var(--ml-paper);
@@ -218,6 +222,10 @@ const labels = [
     display: block;
   }
   .columns :global(.add) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space-2);
     width: 100%;
     min-height: 48px;
     font: inherit;

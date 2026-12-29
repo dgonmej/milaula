@@ -3,6 +3,7 @@
  * and told to screen readers; after 8 s, that it is taking long; and what fails can be tried again.
  */
 import { ApiError } from './api.ts';
+import { icon } from './icons.ts';
 
 export const SHOW_MS = 300;
 export const SLOW_MS = 8000;
@@ -28,7 +29,7 @@ export function retryButton(run: () => unknown) {
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'retry';
-  button.textContent = 'Reintentar';
+  button.append(icon('rotate-cw'), 'Reintentar');
   button.addEventListener('click', () => {
     button.remove();
     run();
@@ -107,7 +108,7 @@ export function failed(message: string, retry?: () => unknown) {
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'retry';
-  close.textContent = 'Cerrar';
+  close.append(icon('x'), 'Cerrar');
   close.addEventListener('click', forgetFailure);
   paper.append(message);
   if (retry)

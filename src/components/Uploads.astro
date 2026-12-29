@@ -1,5 +1,6 @@
 ---
 /* The files being uploaded, always in sight at the bottom (src/lib/upload-queue.ts fills it in). */
+import Icon from './Icon.astro';
 ---
 
 <section id="uploads" class="uploads paper" aria-label="Subidas" hidden>
@@ -9,7 +10,7 @@
     <li>
       <dgonmej-ui-progress value="0" max="100" show-value></dgonmej-ui-progress>
       <span class="name" hidden></span>
-      <dgonmej-ui-button class="stop" variant="ghost">Cancelar</dgonmej-ui-button>
+      <dgonmej-ui-button class="stop" variant="ghost"><Icon name="x" />Cancelar</dgonmej-ui-button>
       <p class="problem" role="alert" hidden></p>
     </li>
   </template>

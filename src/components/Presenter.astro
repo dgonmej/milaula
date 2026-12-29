@@ -1,17 +1,18 @@
 ---
 /* The presentation of a board, card by card on the whole screen (src/lib/present.ts fills it in). */
+import Icon from './Icon.astro';
 ---
 
 <dialog id="presenter" class="presenter" aria-label="Presentación del tablero">
   <header>
     <p id="presenter-count" aria-live="polite"></p>
-    <dgonmej-ui-button id="presenter-close" variant="secondary">Salir</dgonmej-ui-button>
+    <dgonmej-ui-button id="presenter-close" variant="secondary"><Icon name="x" />Salir</dgonmej-ui-button>
   </header>
   <p id="presenter-status" role="status" hidden></p>
   <div id="presenter-stage" class="stage" tabindex="-1"></div>
   <footer>
-    <dgonmej-ui-button id="presenter-previous" variant="secondary">Anterior</dgonmej-ui-button>
-    <dgonmej-ui-button id="presenter-next">Siguiente</dgonmej-ui-button>
+    <dgonmej-ui-button id="presenter-previous" variant="secondary"><Icon name="chevron-left" />Anterior</dgonmej-ui-button>
+    <dgonmej-ui-button id="presenter-next">Siguiente<Icon name="chevron-right" /></dgonmej-ui-button>
   </footer>
 </dialog>
 
@@ -197,6 +198,7 @@
   .stage :global(.slide-link) {
     display: inline-flex;
     align-items: center;
+    gap: var(--ui-space-2);
     min-height: 56px;
     margin: auto;
     padding: 0 var(--ui-space-6);

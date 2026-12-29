@@ -7,6 +7,41 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--ui-space-8);
 }
+/*
+ * The columns, always one beside another: what does not fit is reached sideways (ML-36). The strip goes from edge to edge
+ * of the window, with the first column where the rest of the page starts. Easy reading and the timeline go downwards.
+ */
+.columns:not(.is-wall, .is-timeline, .is-easy) {
+  display: flex;
+  gap: var(--ui-space-6);
+  /* What scrolls sideways cuts what comes out above and below: the pins, the tape and the outline of a drop */
+  margin: -1.5rem calc(50% - 50vw);
+  padding: 1.5rem calc(50vw - 50%);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+.columns:not(.is-wall, .is-timeline, .is-easy) > .column {
+  flex: 0 0 min(22rem, 84vw);
+  min-width: 0;
+}
+/* Where the scroll bar takes room, 100vw is a little more than the page */
+body {
+  overflow-x: clip;
+}
+@media (max-width: 47.99rem) {
+  .columns:not(.is-wall, .is-timeline, .is-easy, .is-sorting) {
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--ui-space-4);
+  }
+  .columns > .column {
+    scroll-snap-align: start;
+  }
+}
+@media (min-width: 48rem) {
+  .columns:not(.is-wall, .is-timeline, .is-easy) {
+    gap: 2.5rem;
+  }
+}
 .columns .column {
   display: flex;
   flex-direction: column;
@@ -31,17 +66,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-@media (min-width: 48rem) {
-  .columns {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 64rem) {
-  .columns {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--ui-space-8) 2.5rem;
-  }
-}
 /* The wall: on narrow screens a list; on the rest, each card where it has been left (--x from 0 to 1000, --y) */
 .columns.is-wall {
   grid-template-columns: minmax(0, 1fr);
@@ -58,6 +82,11 @@
     top: var(--y);
     left: calc((100% - var(--card-width)) * var(--x) / 1000);
     width: var(--card-width);
+  }
+  /* There is little width: one tool above the other, and the title has room for whole words */
+  .columns.is-wall > .card:not(:has(.pictogram)) .tools {
+    flex-direction: column;
+    margin-block: calc(var(--ui-space-3) * -1);
   }
   /* The one in use, above its neighbours, with its menu */
   .columns.is-wall > .card:hover,
@@ -249,6 +278,10 @@
   font-weight: 600;
   color: var(--ml-accent-ink);
   cursor: pointer;
+}
+.card-filter summary .button-icon {
+  margin-inline: var(--ui-space-1) var(--ui-space-2);
+  vertical-align: middle;
 }
 .filter-groups {
   display: flex;

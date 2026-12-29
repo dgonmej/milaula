@@ -1,6 +1,7 @@
 /* Shows a card's file in the Viewer dialog. */
 import type { CardItem } from './api.ts';
 import { embedOf } from './embeds.ts';
+import { icon } from './icons.ts';
 import { baseName, webAddress, type Viewer } from './files.ts';
 import { showFile } from './media.ts';
 
@@ -40,7 +41,7 @@ export function view(card: CardItem, viewer: Viewer, url: string) {
   const elsewhere = embed ? webAddress(card.link) : card.webUrl;
   const place = embed?.service ?? 'OneDrive';
   open.hidden = !elsewhere;
-  open.textContent = `Abrir en ${place}`;
+  open.replaceChildren(icon('external-link'), `Abrir en ${place}`);
   if (elsewhere) open.href = elsewhere;
   dialog.showModal();
   // The arrows scroll the pages from the start
@@ -51,7 +52,7 @@ export function view(card: CardItem, viewer: Viewer, url: string) {
     say(elsewhere ? `${message} Prueba a abrirlo en ${place}.` : message);
     // With the secret link there is no OneDrive to go to: the file can still be taken home
     if (viewer !== 'office' || card.webUrl) return;
-    open.textContent = 'Descargar el archivo';
+    open.replaceChildren(icon('download'), 'Descargar el archivo');
     open.href = url;
     open.hidden = false;
   });

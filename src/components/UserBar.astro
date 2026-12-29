@@ -1,10 +1,11 @@
 ---
 /* Who is signed in and the button to sign out, in the header. Filled in by the page's script (requireUser). */
+import Icon from './Icon.astro';
 ---
 
 <div class="user-bar" data-user-bar hidden>
   <span class="name" data-user-name></span>
-  <button type="button" class="sign-out" data-sign-out>Salir</button>
+  <button type="button" class="sign-out" data-sign-out><Icon name="log-out" />Salir</button>
 </div>
 
 <script>
@@ -31,6 +32,10 @@
     color: var(--ml-ink-soft);
   }
   .sign-out {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space-2);
     min-height: var(--ui-control-height);
     padding: 0 var(--ui-space-4);
     font: inherit;
