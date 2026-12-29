@@ -91,10 +91,13 @@ test('the steps fit from 320 to 1280 px, each number at the side of its card', a
   for (const width of [320, 375, 660, 1280]) {
     await page.setViewportSize({ width, height: width === 660 ? 330 : 800 });
     await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0);
-    const card = (await page.locator('#columns .card').first().boundingBox())!;
-    const step = (await page.locator('.step').first().boundingBox())!;
-    expect(step.x).toBeGreaterThanOrEqual(0);
-    expect(step.x + step.width).toBeLessThanOrEqual(card.x);
+    // Crossing 48rem draws the board again: an element taken just before is no longer on the page
+    await expect(async () => {
+      const card = (await page.locator('#columns .card').first().boundingBox())!;
+      const step = (await page.locator('.step').first().boundingBox())!;
+      expect(step.x).toBeGreaterThanOrEqual(0);
+      expect(step.x + step.width).toBeLessThanOrEqual(card.x);
+    }).toPass({ timeout: 5000 });
   }
 });
 
