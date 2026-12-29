@@ -1,11 +1,17 @@
-/* Puts a card's file inside an element: PDF, image, video or audio. Used by the viewer and by the presentation. */
-import type { CardItem } from './api.ts';
+/*
+ * Puts a card's file inside an element: PDF, image, video, audio or Office document. Used by the viewer and by the
+ * presentation.
+ */
+import { api, messageOf, type CardItem } from './api.ts';
 import { baseName, type Viewer } from './files.ts';
-import { retryButton, spinner, waiting } from './loading.ts';
+import { canRetry, retryButton, spinner, waiting } from './loading.ts';
+
+/** A frame does not say that it has failed: after this long, it has */
+const FRAME_MS = 30_000;
 
 /**
- * Returns what frees it all (and stops the sound). say('') once it is seen; failed() if it cannot be, and then it can
- * be tried again.
+ * Returns what frees it all (and stops the sound). say('') once it is seen; failed() if it cannot be, with the reason
+ * if it is known, and then it can be tried again unless it would be the same.
  */
 export function showFile(
   content: HTMLElement,
@@ -13,7 +19,7 @@ export function showFile(
   viewer: Viewer,
   url: string,
   say: (message: string) => void,
-  failed: () => void,
+  failed: (reason?: string) => void,
 ): () => void {
   let free = () => {};
   const start = () => {
@@ -27,11 +33,13 @@ export function showFile(
       mark.remove();
       say('');
     };
-    const release = put(content, card, viewer, url, seen, () => {
+    const release = put(content, card, viewer, url, seen, (reason, retry = true) => {
       end();
       mark.remove();
       release();
-      failed();
+      failed(reason);
+      free = () => {};
+      if (!retry) return;
       const again = retryButton(() => {
         content.focus();
         start();
@@ -50,8 +58,48 @@ export function showFile(
 }
 
 /** One try. Returns what takes away what it has put */
-function put(content: HTMLElement, card: CardItem, viewer: Viewer, url: string, seen: () => void, failed: () => void): () => void {
+function put(
+  content: HTMLElement,
+  card: CardItem,
+  viewer: Viewer,
+  url: string,
+  seen: () => void,
+  failed: (reason?: string, retry?: boolean) => void,
+): () => void {
   const name = baseName(card.name);
+
+  if (viewer === 'office') {
+    const leaving = new AbortController();
+    const notice = document.createElement('p');
+    notice.className = 'office-notice';
+    notice.textContent = 'Este documento se muestra con el visor de Microsoft.';
+    const frame = document.createElement('iframe');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // The API gives the viewer's address, with a pass for this file only
+    api<{ src: string }>(url.replace(/^\/api/, '').replace(/content$/, 'viewer'), { signal: leaving.signal }).then(
+      ({ src }) => {
+        if (leaving.signal.aborted) return;
+        frame.title = name;
+        frame.referrerPolicy = 'no-referrer';
+        frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+        frame.onload = () => {
+          clearTimeout(timer);
+          seen();
+        };
+        timer = setTimeout(failed, FRAME_MS);
+        frame.src = src;
+        content.append(notice, frame);
+      },
+      (error) => !leaving.signal.aborted && failed(messageOf(error), canRetry(error)),
+    );
+    return () => {
+      leaving.abort();
+      clearTimeout(timer);
+      frame.onload = null;
+      notice.remove();
+      frame.remove();
+    };
+  }
 
   if (viewer === 'pdf') {
     const leaving = new AbortController();
@@ -96,7 +144,7 @@ function put(content: HTMLElement, card: CardItem, viewer: Viewer, url: string, 
     if (card.thumbnail) media.poster = card.thumbnail;
   }
   media.onloadedmetadata = seen;
-  media.onerror = failed;
+  media.onerror = () => failed();
   media.src = url;
   content.append(media);
   // Without this, it would go on downloading (and sounding) after closing

@@ -72,7 +72,8 @@ function show(next: number) {
   stage.append(title);
   const { viewer } = describe(card);
   const page = webAddress(card.link);
-  if (viewer) {
+  // Office documents are only sent to Microsoft when their card is opened, not in passing
+  if (viewer && viewer !== 'office') {
     clean = showFile(stage, card, viewer, how.file(card), say, () => say('No se puede ver aquí.'));
   } else if (page) {
     stage.append(link(`Abrir ${site(page)}`, page));

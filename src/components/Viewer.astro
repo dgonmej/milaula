@@ -1,5 +1,5 @@
 ---
-/* Where a card's file is seen big: PDF, image, video or audio (src/lib/viewer.ts fills it in). */
+/* Where a card's file is seen big: PDF, image, video, audio or Office document (src/lib/viewer.ts fills it in). */
 ---
 
 <dialog id="viewer" class="viewer" aria-labelledby="viewer-title">
@@ -87,6 +87,18 @@
   .content :global(audio) {
     width: min(100%, 32rem);
     margin: auto;
+  }
+  .content :global(.office-notice) {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+  .content :global(iframe) {
+    flex: 1 0 auto;
+    width: 100%;
+    /* Also in a low window, where the content scrolls */
+    min-height: 14rem;
+    border: 0;
+    background: var(--ml-paper);
   }
   .content :global(canvas) {
     flex: none;

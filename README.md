@@ -25,7 +25,7 @@ Las tarjetas y las secciones pueden llevar un pictograma de [ARASAAC](https://ar
 
 El enlace se crea, se copia, se cambia y se anula desde las opciones del tablero («Compartir…»), con un QR dibujado en el navegador. «Presentar» (en el tablero y en el enlace) enseña las tarjetas una a una a pantalla completa: flechas, botones o deslizando el dedo.
 
-Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Las direcciones de OneDrive están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.
+Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Word, PowerPoint y Excel se ven con el visor de Microsoft, incrustado: la API da un pase de 10 minutos para ese archivo y no se carga nada de Microsoft hasta abrir la tarjeta. Las direcciones de OneDrive y del visor están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.
 
 ## Comprobar
 
