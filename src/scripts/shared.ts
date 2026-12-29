@@ -4,6 +4,7 @@
  */
 import { api, ApiError, messageOf, type Board, type CardItem } from '../lib/api.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { canRetry, pageLoading, retryButton } from '../lib/loading.ts';
 import { pictogramImage, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
 import { view } from '../lib/viewer.ts';
@@ -70,6 +71,8 @@ function cardElement(card: CardItem, i: number) {
   if (card.thumbnail) {
     thumb.hidden = false;
     thumb.onerror = () => (thumb.hidden = true);
+    thumb.dataset.loading = '';
+    thumb.onload = () => delete thumb.dataset.loading;
     thumb.src = card.thumbnail;
   }
   return element;
@@ -142,12 +145,17 @@ function draw(board: SharedBoard) {
 // Another link opened in the same tab only changes what is after the «#»
 addEventListener('hashchange', () => location.reload());
 
+const loaded = pageLoading('Cargando el tablero…');
 try {
   if (!token) throw new ApiError('Este enlace no está completo. Pide uno nuevo a quien te lo dio.', 404);
-  draw(await api<SharedBoard>(path));
+  const board = await api<SharedBoard>(path);
+  loaded();
+  draw(board);
 } catch (error) {
+  loaded();
   nameEl.textContent = 'No se ha podido abrir';
   status.textContent = messageOf(error);
+  if (canRetry(error)) status.append(' ', retryButton(() => location.reload()));
   status.hidden = false;
   status.classList.add('is-error');
 }

@@ -4,6 +4,7 @@
  * upload fails, it is still here to try again.
  */
 import { messageOf } from './api.ts';
+import { busy, waiting } from './loading.ts';
 import { canRecord, closeMicrophone, openMicrophone, startRecording } from './recording.ts';
 
 type Button = HTMLElement & { disabled: boolean };
@@ -132,15 +133,27 @@ export function recordAudio(save: Save) {
     say('Subiendo…');
     uploading = new AbortController();
     const extension = sound.type === 'audio/wav' ? 'wav' : 'm4a';
+    const release = busy(add);
+    // Said only if nothing has moved yet: the percentage says more
+    let moved = false;
+    const end = waiting('Subiendo…', (message) => !moved && say(message));
     try {
       const file = new File([sound], `${name}.${extension}`, { type: sound.type });
-      await save(file, (part) => say(`Subiendo… ${Math.round(part * 100)} %`), uploading.signal);
+      const progress = (part: number) => {
+        moved ||= part > 0;
+        say(`Subiendo… ${Math.round(part * 100)} %`);
+      };
+      await save(file, progress, uploading.signal);
+      release();
       done = true;
       dialog.close();
     } catch (error) {
+      release();
       if (signal.aborted) return;
       show('recorded');
       say(uploading.signal.aborted ? 'Subida cancelada. El audio sigue aquí.' : messageOf(error));
+    } finally {
+      end();
     }
   }
 

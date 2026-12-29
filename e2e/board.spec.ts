@@ -268,7 +268,8 @@ test('a copy that fails says so', async ({ page }) => {
   await openBoard(page);
   await choose(page, 'Opciones del tablero', 'Duplicar tablero');
   await page.getByRole('button', { name: 'Duplicar', exact: true }).click();
-  await expect(page.locator('#copy-notice')).toHaveText('No se ha podido duplicar el tablero.', { timeout: 10_000 });
+  await expect(page.locator('#copy-notice')).toContainText('No se ha podido duplicar el tablero.', { timeout: 10_000 });
+  await expect(page.locator('#copy-notice').getByRole('button', { name: 'Reintentar' })).toBeVisible();
 });
 
 test('a board is created from the list, and a repeated name is explained without losing it',async ({ page }) => {

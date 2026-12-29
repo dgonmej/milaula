@@ -9,7 +9,12 @@
 
 <script>
   import { signOut } from '../lib/api.ts';
-  document.querySelector('[data-sign-out]')?.addEventListener('click', () => signOut());
+  import { busy } from '../lib/loading.ts';
+  const button = document.querySelector<HTMLElement>('[data-sign-out]');
+  button?.addEventListener('click', () => {
+    busy(button);
+    signOut();
+  });
 </script>
 
 <style>

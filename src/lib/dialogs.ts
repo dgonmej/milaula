@@ -1,5 +1,6 @@
 /* Small dialogs made on the fly with dgonmej-ui: ask for one or two texts, choose something, or confirm it. */
 import { messageOf } from './api.ts';
+import { busy, waiting } from './loading.ts';
 
 type Field = {
   name: string;
@@ -66,10 +67,10 @@ export function ask({ heading, description, fields = [], action, danger = false,
     dialog.append(body, cancel, accept);
 
     let done = false;
-    let busy = false;
+    let sending = false;
     let saving: Promise<void> = Promise.resolve();
     const submit = async () => {
-      if (busy || done) return;
+      if (sending || done) return;
       const values = Object.fromEntries(inputs.map((input, i) => [fields[i]!.name, input.value.trim()]));
       const empty = inputs.find((input) => !input.value.trim());
       if (empty) {
@@ -77,8 +78,19 @@ export function ask({ heading, description, fields = [], action, danger = false,
         empty.focus();
         return;
       }
-      busy = accept.disabled = true;
+      sending = true;
       problem.hidden = true;
+      const release = busy(accept);
+      let wait: HTMLElement | undefined;
+      const end = waiting('Un momento…', (message) => {
+        if (!wait) {
+          wait = document.createElement('p');
+          wait.className = 'dialog-wait';
+          wait.setAttribute('role', 'status');
+          body.append(wait);
+        }
+        wait.textContent = message;
+      });
       try {
         const request = run(values).then(() => {
           done = true;
@@ -90,7 +102,10 @@ export function ask({ heading, description, fields = [], action, danger = false,
         problem.textContent = messageOf(error);
         problem.hidden = false;
       } finally {
-        busy = accept.disabled = false;
+        end();
+        wait?.remove();
+        release();
+        sending = false;
       }
     };
     accept.addEventListener('ui-click', submit);

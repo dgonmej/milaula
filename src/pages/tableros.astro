@@ -6,6 +6,7 @@
 import Base from '../layouts/Base.astro';
 import Pin from '../components/Pin.astro';
 import UserBar from '../components/UserBar.astro';
+import Skeleton from '../components/Skeleton.astro';
 ---
 
 <Base title="Tus tableros" description="Los tableros de Milaula.">
@@ -16,7 +17,8 @@ import UserBar from '../components/UserBar.astro';
     <dgonmej-ui-button id="create" hidden>Crear tablero</dgonmej-ui-button>
   </div>
 
-  <p id="status" class="status paper" role="status">Cargando tableros…</p>
+  <p id="status" class="status paper" role="status" hidden></p>
+  <Skeleton />
   <ul id="boards" class="boards" hidden></ul>
 
   <template id="board-tpl">
@@ -31,6 +33,7 @@ import UserBar from '../components/UserBar.astro';
 <script>
   import { api, messageOf, requireUser, send, showUser, type BoardSummary } from '../lib/api.ts';
   import { ask } from '../lib/dialogs.ts';
+  import { canRetry, pageLoading, retryButton } from '../lib/loading.ts';
 
   const status = document.querySelector<HTMLElement>('#status')!;
   const list = document.querySelector<HTMLUListElement>('#boards')!;
@@ -55,13 +58,16 @@ import UserBar from '../components/UserBar.astro';
 
   const countText = (n: number) => (n === 0 ? 'Vacío' : n === 1 ? '1 elemento' : `${n} elementos`);
 
+  const loaded = pageLoading('Cargando tableros…');
   try {
     showUser(await requireUser());
     const { boards } = await api<{ boards: BoardSummary[] }>('/boards');
+    loaded();
     create.hidden = false;
     if (boards.length === 0) {
       status.textContent =
         'Todavía no hay tableros. Crea el primero: se guardará como una carpeta de Aplicaciones/Milaula en OneDrive.';
+      status.hidden = false;
     } else {
       boards.forEach((board, i) => {
         const item = tpl.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
@@ -73,11 +79,13 @@ import UserBar from '../components/UserBar.astro';
         item.querySelector('.count')!.textContent = countText(board.items);
         list.append(item);
       });
-      status.hidden = true;
       list.hidden = false;
     }
   } catch (error) {
+    loaded();
     status.textContent = messageOf(error);
+    if (canRetry(error)) status.append(' ', retryButton(() => location.reload()));
+    status.hidden = false;
     status.classList.add('is-error');
   }
 </script>

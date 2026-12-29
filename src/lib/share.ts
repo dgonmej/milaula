@@ -5,6 +5,7 @@
 import qrcode from 'qrcode-generator';
 import { api, boardPath, messageOf, send } from './api.ts';
 import { ask } from './dialogs.ts';
+import { busy, retryButton, waiting } from './loading.ts';
 
 type Share = { shared: boolean; token: string | null };
 
@@ -34,17 +35,19 @@ function paint({ shared, token }: Share) {
 
 /** If someone else has made it meanwhile, the API gives that one */
 async function create() {
-  const button = element<HTMLElement & { disabled: boolean }>('-create');
-  button.disabled = true;
+  const release = busy(element('-create'));
   say('Creando el enlace…');
+  const end = waiting('Creando el enlace…', say);
   try {
     const share = await send<Share>('POST', path);
     say('Enlace listo.');
     paint(share);
   } catch (error) {
+    // The button itself tries again
     say(messageOf(error));
   } finally {
-    button.disabled = false;
+    end();
+    release();
   }
 }
 
@@ -111,13 +114,33 @@ export async function share(boardId: string) {
   setUp(dialog);
   path = `${boardPath(boardId)}/share`;
   for (const id of ['-create', '-change', '-cancel', '-link']) element(id).hidden = true;
-  say('Cargando…');
   dialog.showModal();
+  await read();
+}
+
+/** Only the last reading counts: it may have been closed and opened again meanwhile */
+let reading = 0;
+
+async function read() {
+  const mine = ++reading;
+  element('-status').parentElement!.querySelector('.retry')?.remove();
+  say('');
+  const end = waiting('Cargando…', say);
   try {
     const state = await api<Share>(path);
+    if (mine !== reading) return;
     say('');
     paint(state);
   } catch (error) {
+    if (mine !== reading) return;
     say(messageOf(error));
+    element('-status').after(
+      retryButton(() => {
+        element('-title').focus();
+        read();
+      }),
+    );
+  } finally {
+    end();
   }
 }

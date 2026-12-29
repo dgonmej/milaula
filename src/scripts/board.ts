@@ -19,6 +19,7 @@ import {
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { canRetry, failed, forgetFailure, pageLoading, retryButton, SLOW, SLOW_MS, spinner, working } from '../lib/loading.ts';
 import { choosePictogram, pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
 import { recordAudio } from '../lib/recorder.ts';
@@ -167,10 +168,13 @@ async function catchUp() {
 
 /** After a change that did work: if reading the board fails, that is the only thing to tell */
 async function refreshOrSay(focusOn?: string) {
+  const end = working('Actualizando el tablero…');
   try {
     await refresh(focusOn);
   } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
+    failed(messageOf(error), canRetry(error) ? () => refreshOrSay(focusOn) : undefined);
+  } finally {
+    end();
   }
 }
 
@@ -178,9 +182,11 @@ async function refreshOrSay(focusOn?: string) {
  * A move is seen at once and then sent. When the last one has been answered the board is read again, which also
  * undoes on screen what the API has refused.
  */
-async function move(apply: () => string, path: string, [method, body]: ['POST' | 'PATCH', unknown], itemId?: string) {
+async function move(apply: () => string, path: string, [method, body]: ['POST' | 'PATCH', unknown], retry: () => unknown, itemId?: string) {
   // The readings under way are from before
   lastRead++;
+  forgetFailure();
+  const end = working('Guardando…');
   const result = apply();
   if (movesLeft++ === 0) addEventListener('beforeunload', warn);
   const sent = moving.then(() => send(method, path, body));
@@ -190,12 +196,17 @@ async function move(apply: () => string, path: string, [method, body]: ['POST' |
     await sent;
     announcer.textContent = result;
   } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
+    failed(messageOf(error), retry);
+  } finally {
+    end();
   }
   if (--movesLeft > 0) return;
   removeEventListener('beforeunload', warn);
   await refreshOrSay();
 }
+
+/** The card as it is now: it is another object after each reading */
+const cardNow = (cardId: string) => board.sections.flatMap((section) => section.cards).find(({ id }) => id === cardId);
 
 const titleOf = (section: Section) => section.name ?? LOOSE;
 /** A note has no extension to take off: its name is how it starts */
@@ -214,7 +225,11 @@ function moveCard(card: CardItem, sectionId: string | null, before: string | nul
     board.sections = board.sections.filter((section) => section.id !== null || section.cards.length > 0);
     return `«${nameOf(card)}», ${to.cards.indexOf(card) + 1} de ${to.cards.length} en «${titleOf(to)}»`;
   };
-  return move(apply, `${cardPath(id, card.id)}/move`, ['POST', { sectionId, before }], keepFocus ? card.id : undefined);
+  const retry = () => {
+    const current = cardNow(card.id);
+    if (current) moveCard(current, sectionId, before, keepFocus);
+  };
+  return move(apply, `${cardPath(id, card.id)}/move`, ['POST', { sectionId, before }], retry, keepFocus ? card.id : undefined);
 }
 
 async function chooseSection(card: CardItem, places: { value: string; label: string }[]) {
@@ -241,7 +256,11 @@ function moveSection(section: Section, index: number) {
     board.sections = [...loose, ...sections];
     return `Sección «${titleOf(section)}», ${index + 1} de ${sections.length}`;
   };
-  return move(apply, `${boardPath(id)}/sections/${encodeURIComponent(section.id!)}`, ['PATCH', { index }], section.id!);
+  const retry = () => {
+    const current = board.sections.find((other) => other.id === section.id);
+    if (current) moveSection(current, index);
+  };
+  return move(apply, `${boardPath(id)}/sections/${encodeURIComponent(section.id!)}`, ['PATCH', { index }], retry, section.id!);
 }
 
 function upload(sectionId: string | null, files: Iterable<File>) {
@@ -404,8 +423,9 @@ async function duplicate() {
   duplicating = true;
   const notice = find('#copy-notice');
   notice.classList.remove('is-error');
-  notice.textContent = 'Duplicando el tablero… Puede tardar un poco.';
+  notice.replaceChildren(spinner(), 'Duplicando el tablero… Puede tardar un poco.');
   notice.hidden = false;
+  const slow = setTimeout(() => notice.replaceChildren(spinner(), `Duplicando el tablero… ${SLOW}`), SLOW_MS);
   try {
     const copy = await copiedBoard(copyId);
     const link = document.createElement('a');
@@ -413,9 +433,15 @@ async function duplicate() {
     link.textContent = 'Abrir la copia';
     notice.replaceChildren('La copia ya está lista.', link);
   } catch (error) {
-    notice.textContent = messageOf(error);
+    // Asked again, the dialog opens: if it is left there, the notice does not stay without its button
+    const again = retryButton(() => {
+      notice.hidden = true;
+      duplicate();
+    });
+    notice.replaceChildren(messageOf(error), ' ', again);
     notice.classList.add('is-error');
   } finally {
+    clearTimeout(slow);
     duplicating = false;
   }
 }
@@ -454,12 +480,12 @@ const allCards = () => board.sections.flatMap((section) => section.cards);
 const isWall = () => board.layout === 'wall';
 
 /** Saves places on the wall, seen at once like any move */
-function placeCards(cardId: string, places: Placed[], said: () => string) {
+function placeCards(cardId: string, places: Placed[], said: () => string): Promise<void> {
   const apply = () => {
     for (const { id: placed, x, y } of places) Object.assign(allCards().find((card) => card.id === placed) ?? {}, { x, y });
     return said();
   };
-  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], cardId);
+  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], () => placeCards(cardId, places, said), cardId);
 }
 
 const inList = (card: CardItem) => () => {
@@ -508,26 +534,34 @@ function putOnWall(cardId: string, place: Place, said: string) {
   return placeCards(cardId, withPlace(columns, allCards(), cardId, place), () => said);
 }
 
-async function changeLayout(layout: 'columns' | 'wall') {
+/** A change of how the whole board is seen: one at a time */
+let changing = false;
+
+async function change(body: { layout: 'columns' | 'wall' } | { easyRead: boolean }, done: () => void) {
+  if (changing) return;
+  changing = true;
+  forgetFailure();
+  const end = working('Cambiando el tablero…');
   try {
     await moving;
-    await send('PATCH', boardPath(id), { layout });
+    await send('PATCH', boardPath(id), body);
     await refresh();
-    announcer.textContent = layout === 'wall' ? 'El tablero se ve como muro' : 'El tablero se ve en columnas';
+    done();
   } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
+    failed(messageOf(error), () => change(body, done));
+  } finally {
+    changing = false;
+    end();
   }
 }
 
-async function changeEasyRead(easyRead: boolean) {
-  try {
-    await send('PATCH', boardPath(id), { easyRead });
-    await refresh();
-    toast.show(easyRead ? 'Lectura fácil puesta: se ve en el enlace y al presentar' : 'Lectura fácil quitada', { variant: 'success' });
-  } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
-  }
-}
+const changeLayout = (layout: 'columns' | 'wall') =>
+  change({ layout }, () => (announcer.textContent = layout === 'wall' ? 'El tablero se ve como muro' : 'El tablero se ve en columnas'));
+
+const changeEasyRead = (easyRead: boolean) =>
+  change({ easyRead }, () =>
+    toast.show(easyRead ? 'Lectura fácil puesta: se ve en el enlace y al presentar' : 'Lectura fácil quitada', { variant: 'success' }),
+  );
 
 const contentUrl = (card: CardItem) => `/api${cardPath(id, card.id)}/content`;
 
@@ -579,6 +613,8 @@ function cardElement(card: CardItem, moves: Moves) {
     thumb.hidden = false;
     // Its address lasts a while: if it has expired, the card stays with its icon
     thumb.onerror = () => (thumb.hidden = true);
+    thumb.dataset.loading = '';
+    thumb.onload = () => delete thumb.dataset.loading;
     thumb.src = card.thumbnail;
   }
 
@@ -786,10 +822,12 @@ let drawMenus: (() => void) | undefined;
 
 /* ---------- Start ---------- */
 
+const loaded = pageLoading('Cargando el tablero…');
 try {
   showUser(await requireUser());
   if (!id) throw new ApiError('Falta el tablero que abrir.', 404);
   await refresh();
+  loaded();
   const options = find('#board-options');
   const addMenu = menu('#board-add-tpl', 'Añadir al tablero', [], { section: addSection, ...addActions(null) });
   const optionsMenu = menu('#board-menu-tpl','Opciones del tablero', [], {
@@ -844,8 +882,10 @@ try {
   // A file dropped outside a column would replace the page
   for (const type of ['dragover', 'drop']) addEventListener(type, (event) => event.preventDefault());
 } catch (error) {
+  loaded();
   nameEl.textContent = 'No se ha podido abrir';
   status.textContent = messageOf(error);
+  if (canRetry(error)) status.append(' ', retryButton(() => location.reload()));
   status.hidden = false;
   status.classList.add('is-error');
 }

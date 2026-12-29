@@ -14,6 +14,7 @@ import Share from '../components/Share.astro';
 import Pictograms from '../components/Pictograms.astro';
 import Recorder from '../components/Recorder.astro';
 import Credits from '../components/Credits.astro';
+import Skeleton from '../components/Skeleton.astro';
 import '../styles/board.css';
 
 const kinds: Kind[] = ['book', 'cards', 'video', 'music', 'sheet', 'game', 'image', 'link', 'file', 'note'];
@@ -30,7 +31,7 @@ const labels = [
   <p class="back"><a href="/tableros/">Volver a tus tableros</a></p>
 
   <div class="board-head paper">
-    <h1 id="board-name" class="hand" tabindex="-1">Cargando…</h1>
+    <h1 id="board-name" class="hand" tabindex="-1"><span class="later">Cargando…</span></h1>
     <div id="board-options" class="board-options" hidden>
       {/* The most used, in sight where they fit; they are also in the menu */}
       <dgonmej-ui-button id="board-present" class="shortcut" variant="secondary">Presentar</dgonmej-ui-button>
@@ -41,6 +42,7 @@ const labels = [
   <p id="status" class="status paper" role="status" hidden></p>
   {/* How a duplication of the board goes */}
   <p id="copy-notice" class="status copy-notice paper" role="status" hidden></p>
+  <Skeleton />
   <div id="columns" class="columns"></div>
   <Credits slot="credits" />
 

@@ -1,0 +1,51 @@
+---
+/*
+ * What is seen while a list of boards or a board is on its way (lib/loading.ts takes it away): sheets of paper with
+ * lines where the words will be. It only appears if the wait is not short.
+ */
+---
+
+<div id="loading">
+  <p class="slow paper sr-only" role="status"></p>
+  <div class="skeletons" aria-hidden="true">
+    {[1, 2, 3].map(() => (
+      <div class="sheet paper">
+        <span class="line shimmer title" />
+        <span class="line shimmer" />
+        <span class="line shimmer short" />
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .slow {
+    width: fit-content;
+    margin: 0 0 var(--ui-space-5);
+    padding: var(--ui-space-3) var(--ui-space-5);
+  }
+  .skeletons {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+    gap: var(--ui-space-8);
+    visibility: hidden;
+    animation: ml-appear 0s 0.3s forwards;
+  }
+  .sheet {
+    display: grid;
+    gap: var(--ui-space-3);
+    padding: var(--ui-space-6) var(--ui-space-5);
+  }
+  .line {
+    display: block;
+    height: 0.875rem;
+    border-radius: var(--ui-radius-sm);
+  }
+  .title {
+    width: 70%;
+    height: 1.5rem;
+  }
+  .short {
+    width: 45%;
+  }
+</style>
