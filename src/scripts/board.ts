@@ -19,6 +19,7 @@ import {
 } from '../lib/api.ts';
 import { cardFilter, TAG_LISTS, tagList } from '../lib/card-tags.ts';
 import { choices, type Details } from '../lib/catalog.ts';
+import { columnsNav } from '../lib/columns-nav.ts';
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { coverForm } from '../lib/cover.ts';
 import { ask } from '../lib/dialogs.ts';
@@ -46,6 +47,7 @@ const find = <T extends HTMLElement>(selector: string) => document.querySelector
 const nameEl = find('#board-name');
 const status = find('#status');
 const columns = find('#columns');
+columnsNav(columns);
 const picker = find<HTMLInputElement>('#picker');
 const camera = find<HTMLInputElement>('#camera');
 const toast = find<Toast>('#toast');
@@ -253,6 +255,7 @@ async function chooseSection(card: CardItem, places: { value: string; label: str
     heading: `Mover «${nameOf(card)}»`,
     fields: [{ name: 'place', label: 'Sección', value: places[0]!.value, options: places }],
     action: 'Mover tarjeta',
+    actionIcon: 'arrow-right-left',
     run: async (values) => {
       place = values.place!;
     },
@@ -385,6 +388,7 @@ async function addLink(sectionId: string | null) {
         ? 'Esta página de YouTube no es un vídeo, así que se abrirá aparte. Para verlo en el tablero, abre el vídeo y copia su dirección.'
         : undefined,
     action: 'Añadir enlace',
+    actionIcon: 'plus',
     run: async ({ url, name }) => {
       const address = withProtocol(url!);
       created = (await send<{ id: string }>('POST', `${boardPath(id)}/links`, { sectionId, name: name || undefined, url: address })).id;
@@ -421,6 +425,7 @@ async function addSection() {
     heading: 'Nueva sección',
     fields: [{ name: 'name', label: 'Nombre' }],
     action: 'Crear sección',
+    actionIcon: 'plus',
     run: async ({ name }) => {
       created = (await send<{ id: string }>('POST', `${boardPath(id)}/sections`, { name })).id;
     },
@@ -488,6 +493,7 @@ async function duplicate() {
     heading: 'Duplicar tablero',
     description: `Se creará «Copia de ${board.name}» con las mismas tarjetas, colores y orden. El original no cambia.`,
     action: 'Duplicar',
+    actionIcon: 'copy',
     run: async () => {
       copyId = await startCopy(id);
     },
@@ -894,7 +900,10 @@ function render() {
     for (const element of elements) resized.observe(element);
   } else {
     columns.style.height = '';
+    // Drawn again, it stays at the columns that were being looked at
+    const { scrollLeft } = columns;
     columns.replaceChildren(...board.sections.map(sectionElement));
+    columns.scrollLeft = scrollLeft;
     if (timeline) numberSteps(columns);
   }
   const empty = isWall() ? allCards().length === 0 : board.sections.length === 0;

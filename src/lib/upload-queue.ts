@@ -1,5 +1,6 @@
 /* The queue of uploads and its panel (Uploads.astro): one file after another, each with its progress. */
 import { messageOf } from './api.ts';
+import { icon } from './icons.ts';
 import { retryButton } from './loading.ts';
 import { uploadFile } from './upload.ts';
 
@@ -47,7 +48,7 @@ export function enqueue(boardId: string, sectionId: string | null, files: Iterab
         name.hidden = false;
         problem.textContent = messageOf(error);
         problem.hidden = false;
-        stop.textContent = 'Quitar';
+        stop.replaceChildren(icon('x'), 'Quitar');
         problem.after(
           retryButton(() => {
             remove();

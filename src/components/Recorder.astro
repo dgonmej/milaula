@@ -1,5 +1,6 @@
 ---
 /* Recording an audio (src/lib/recorder.ts moves it). */
+import Icon from './Icon.astro';
 ---
 
 <dialog id="recorder" class="recorder" aria-labelledby="recorder-title">
@@ -7,17 +8,17 @@
   <p id="recorder-status" role="status"></p>
   <p id="recorder-time" class="time" role="timer" hidden></p>
   <div class="main">
-    <dgonmej-ui-button id="recorder-start" size="large">Empezar a grabar</dgonmej-ui-button>
-    <dgonmej-ui-button id="recorder-stop" size="large" variant="danger" hidden>Parar</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-start" size="large"><Icon name="mic" />Empezar a grabar</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-stop" size="large" variant="danger" hidden><Icon name="square" />Parar</dgonmej-ui-button>
   </div>
   <div id="recorder-result" class="result" hidden>
     <audio id="recorder-player" controls aria-label="Lo que has grabado"></audio>
     <dgonmej-ui-text-field id="recorder-name" label="Título del audio" maxlength="100"></dgonmej-ui-text-field>
   </div>
   <div class="actions">
-    <dgonmej-ui-button id="recorder-close" variant="secondary">Cerrar</dgonmej-ui-button>
-    <dgonmej-ui-button id="recorder-again" variant="secondary" hidden>Grabar otra vez</dgonmej-ui-button>
-    <dgonmej-ui-button id="recorder-add" hidden>Añadir audio</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-close" variant="secondary"><Icon name="x" />Cerrar</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-again" variant="secondary" hidden><Icon name="rotate-ccw" />Grabar otra vez</dgonmej-ui-button>
+    <dgonmej-ui-button id="recorder-add" hidden><Icon name="plus" />Añadir audio</dgonmej-ui-button>
   </div>
 </dialog>
 

@@ -1,0 +1,53 @@
+---
+/* To go from column to column without a trackpad, only when they do not fit (src/lib/columns-nav.ts). Before #columns. */
+import Icon from './Icon.astro';
+---
+
+<div id="columns-nav" class="columns-nav" role="group" aria-label="Moverse por las columnas" hidden>
+  <button type="button" data-step="-1" aria-label="Columnas anteriores"><Icon name="chevron-left" /></button>
+  <button type="button" data-step="1" aria-label="Columnas siguientes"><Icon name="chevron-right" /></button>
+</div>
+
+<style>
+  .columns-nav {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--ui-space-2);
+    margin: calc(var(--ui-space-4) * -1) 0 var(--ui-space-4);
+    pointer-events: none;
+  }
+  .columns-nav[hidden] {
+    display: none;
+  }
+  button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    color: var(--ui-color-primary-contrast);
+    background: var(--ml-accent-ink);
+    border: 0;
+    border-radius: 50%;
+    box-shadow: var(--ml-shadow-paper);
+    cursor: pointer;
+    pointer-events: auto;
+    transition: transform var(--ui-duration-fast) var(--ui-ease-out);
+  }
+  button:active {
+    transform: scale(0.97);
+  }
+  button[aria-disabled='true'] {
+    color: var(--ml-ink-soft);
+    background: var(--ml-paper);
+    cursor: default;
+  }
+  /* In sight all the way down, above the cards and below their menus */
+  @media (min-width: 48rem) {
+    .columns-nav {
+      position: sticky;
+      top: var(--ui-space-3);
+      z-index: 4;
+    }
+  }
+</style>

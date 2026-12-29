@@ -180,3 +180,16 @@ test('the footer is at the bottom of the window or, on a long page, after everyt
     expect(await page.evaluate(() => getComputedStyle(document.querySelector('.paper')!).backgroundColor)).toBe('rgb(255, 253, 246)');
   }
 });
+
+test('the example board is gone through sideways with the keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 800 });
+  await page.goto('/');
+  const next = page.getByRole('button', { name: 'Columnas siguientes' });
+  await next.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.locator('.columns').evaluate((strip) => strip.scrollLeft)).toBeGreaterThan(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/home-800.png`, fullPage: true });
+  // With room for all of them there is nowhere to go
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(next).toBeHidden();
+});

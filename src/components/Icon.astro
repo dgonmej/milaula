@@ -1,0 +1,10 @@
+---
+/* The icon of a button, beside its words (src/lib/icons.ts). */
+import { iconSvg, type IconName } from '../lib/icons.ts';
+
+interface Props {
+  name: IconName;
+}
+---
+
+<Fragment set:html={iconSvg(Astro.props.name)} />

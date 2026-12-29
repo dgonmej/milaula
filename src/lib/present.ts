@@ -4,6 +4,7 @@
  */
 import type { CardItem } from './api.ts';
 import { baseName, describe, site, webAddress } from './files.ts';
+import { icon } from './icons.ts';
 import { showFile } from './media.ts';
 import { pictogramImage } from './pictograms.ts';
 
@@ -32,7 +33,7 @@ function link(text: string, href: string) {
   anchor.href = href;
   anchor.target = '_blank';
   anchor.rel = 'noopener noreferrer';
-  anchor.textContent = text;
+  anchor.append(icon('external-link'), text);
   return anchor;
 }
 
@@ -88,7 +89,10 @@ function show(next: number) {
     const start = document.createElement('button');
     start.type = 'button';
     start.className = 'slide-play';
-    start.append(...cover(card), `${kind === 'video' ? 'Ver el vídeo' : 'Ver el archivo'}`);
+    const words = document.createElement('span');
+    words.className = 'with-icon';
+    words.append(icon(kind === 'video' ? 'play' : 'eye'), kind === 'video' ? 'Ver el vídeo' : 'Ver el archivo');
+    start.append(...cover(card), words);
     start.addEventListener('click', () => {
       start.remove();
       stage.focus();

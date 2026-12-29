@@ -1,12 +1,13 @@
 ---
 import Base from '../layouts/Base.astro';
+import Icon from '../components/Icon.astro';
 ---
 
 <Base title="Página no encontrada">
   <section class="lost paper" aria-labelledby="titulo">
     <h1 id="titulo" class="hand">Esta página no está en el corcho</h1>
     <p>Puede que la dirección esté mal escrita o que el tablero ya no exista.</p>
-    <dgonmej-ui-button variant="primary" href="/">Volver al inicio</dgonmej-ui-button>
+    <dgonmej-ui-button variant="primary" href="/"><Icon name="house" />Volver al inicio</dgonmej-ui-button>
   </section>
 </Base>
 

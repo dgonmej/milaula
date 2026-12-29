@@ -1,12 +1,13 @@
 ---
 /* Where a card's file is seen big: PDF, image, video, audio, Office document or a video from elsewhere (src/lib/viewer.ts fills it in). */
+import Icon from './Icon.astro';
 ---
 
 <dialog id="viewer" class="viewer" aria-labelledby="viewer-title">
   <header>
     <h2 id="viewer-title"></h2>
     <a id="viewer-open" target="_blank" rel="noopener">Abrir en OneDrive</a>
-    <dgonmej-ui-button id="viewer-close" variant="secondary">Cerrar</dgonmej-ui-button>
+    <dgonmej-ui-button id="viewer-close" variant="secondary"><Icon name="x" />Cerrar</dgonmej-ui-button>
   </header>
   <p id="viewer-status" role="status" hidden></p>
   <div id="viewer-content" class="content" tabindex="-1"></div>
@@ -52,6 +53,7 @@
   header a {
     display: inline-flex;
     align-items: center;
+    gap: var(--ui-space-2);
     min-height: 44px;
     font-weight: 600;
   }

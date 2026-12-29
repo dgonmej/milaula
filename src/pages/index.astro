@@ -6,10 +6,12 @@
 import Base from '../layouts/Base.astro';
 import Card from '../components/Card.astro';
 import Label from '../components/Label.astro';
+import ColumnsNav from '../components/ColumnsNav.astro';
+import Icon from '../components/Icon.astro';
 ---
 
 <Base>
-  <a slot="actions" class="enter" href="/entrar/">Entrar</a>
+  <a slot="actions" class="enter" href="/entrar/"><Icon name="log-in" />Entrar</a>
 
   {/* The blackboard over the cork: what Milaula is, not one more thing pinned to it */}
   <section class="intro" aria-labelledby="titulo">
@@ -50,6 +52,7 @@ import Label from '../components/Label.astro';
       <h2 id="ejemplo" class="hand">El bosque en otoño</h2>
     </div>
 
+    <ColumnsNav />
     <div class="columns">
       <section class="column" aria-label="Leemos">
         <Label color="yellow" tape="red" tilt={-1.5}>Leemos</Label>
@@ -76,10 +79,16 @@ import Label from '../components/Label.astro';
   </section>
 </Base>
 
+<script>
+  import { columnsNav } from '../lib/columns-nav.ts';
+  columnsNav(document.querySelector<HTMLElement>('.columns')!);
+</script>
+
 <style>
   .enter {
     display: inline-flex;
     align-items: center;
+    gap: var(--ui-space-2);
     min-height: var(--ui-control-height);
     padding: 0 var(--ui-space-5);
     font-weight: 600;
@@ -193,10 +202,17 @@ import Label from '../components/Label.astro';
     font-size: 2.125rem;
   }
 
+  /* As on a real board, one beside another: what does not fit is reached sideways */
   .columns {
+    --edge: var(--ui-space-4);
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--ui-space-8);
+    grid-auto-flow: column;
+    grid-auto-columns: min(22rem, 84vw);
+    gap: var(--ui-space-6);
+    margin: -1.5rem calc(var(--edge) * -1);
+    padding: 1.5rem var(--edge);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
   }
   .column {
     display: flex;
@@ -205,13 +221,13 @@ import Label from '../components/Label.astro';
   }
   @media (min-width: 48rem) {
     .columns {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      --edge: var(--ui-space-8);
     }
   }
   @media (min-width: 64rem) {
     .columns {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: var(--ui-space-8) 2.5rem;
+      grid-auto-columns: minmax(0, 1fr);
+      gap: 2.5rem;
     }
   }
 

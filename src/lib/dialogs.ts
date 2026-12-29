@@ -1,5 +1,6 @@
 /* Small dialogs made on the fly with dgonmej-ui: ask for one or two texts, choose something, or confirm it. */
 import { messageOf } from './api.ts';
+import { icon, type IconName } from './icons.ts';
 import { busy, waiting } from './loading.ts';
 
 type Field = {
@@ -31,13 +32,15 @@ interface Options {
   notice?: (values: Record<string, string>) => string | undefined;
   /** Text of the button that does it, with a verb */
   action: string;
+  /** The one beside that text; without it, a tick, or a bin if it is dangerous */
+  actionIcon?: IconName;
   danger?: boolean;
   /** If it throws, the dialog stays open with the message */
   run: (values: Record<string, string>) => Promise<void>;
 }
 
 /** Resolves when the dialog closes: true if it was done, even if it was closed while saving; false if not */
-export function ask({ heading, description, fields = [], extra, notice, action, danger = false, run }: Options) {
+export function ask({ heading, description, fields = [], extra, notice, action, actionIcon, danger = false, run }: Options) {
   return new Promise<boolean>((resolve) => {
     const dialog = document.createElement('dgonmej-ui-dialog') as Dialog;
     dialog.setAttribute('heading', heading);
@@ -66,16 +69,16 @@ export function ask({ heading, description, fields = [], extra, notice, action, 
     if (notice) body.addEventListener('ui-input', () => (aside.textContent = notice(values()) ?? ''));
     body.append(...inputs, ...(extra ? [extra] : []), ...(notice ? [aside] : []), problem);
 
-    const button = (text: string, variant: string) => {
+    const button = (text: string, variant: string, picture: IconName) => {
       const element = document.createElement('dgonmej-ui-button') as Button;
       element.slot = 'actions';
       element.setAttribute('variant', variant);
-      element.textContent = text;
+      element.append(icon(picture), text);
       return element;
     };
-    const cancel = button('Cancelar', 'secondary');
+    const cancel = button('Cancelar', 'secondary', 'x');
     cancel.dataset.close = '';
-    const accept = button(action, danger ? 'danger' : 'primary');
+    const accept = button(action, danger ? 'danger' : 'primary', actionIcon ?? (danger ? 'trash-2' : 'check'));
     dialog.append(body, cancel, accept);
 
     let done = false;

@@ -139,6 +139,10 @@ const tone = tones[kind];
       margin-block: calc(var(--ui-space-3) * -1);
     }
   }
+  /* Also the address of a site, which has no spaces */
+  .text p {
+    overflow-wrap: anywhere;
+  }
   h3 {
     overflow-wrap: anywhere;
     font-size: 1.125rem;

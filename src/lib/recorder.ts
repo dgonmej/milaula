@@ -4,6 +4,7 @@
  * upload fails, it is still here to try again.
  */
 import { messageOf } from './api.ts';
+import { icon } from './icons.ts';
 import { busy, waiting } from './loading.ts';
 import { canRecord, closeMicrophone, openMicrophone, startRecording } from './recording.ts';
 
@@ -55,7 +56,8 @@ export function recordAudio(save: Save) {
     again.hidden = add.hidden = element('-result').hidden;
     again.disabled = add.disabled = phase === 'saving';
     const nothing = idle && !sound;
-    close.textContent = nothing ? 'Cerrar' : phase === 'saving' ? 'Cancelar' : 'Descartar';
+    const discards = !nothing && phase !== 'saving';
+    close.replaceChildren(icon(discards ? 'trash-2' : 'x'), nothing ? 'Cerrar' : discards ? 'Descartar' : 'Cancelar');
     if (nothing) removeEventListener('beforeunload', warn);
     else addEventListener('beforeunload', warn);
   }

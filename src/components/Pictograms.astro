@@ -1,18 +1,19 @@
 ---
 /* Choosing the pictogram of a card or a section (src/lib/pictograms.ts fills it in). */
+import Icon from './Icon.astro';
 ---
 
 <dialog id="pictograms" class="pictograms" aria-labelledby="pictograms-title">
   <h2 id="pictograms-title" tabindex="-1">Pictograma</h2>
   <div class="search">
     <dgonmej-ui-text-field id="pictograms-query" label="Buscar" maxlength="100"></dgonmej-ui-text-field>
-    <dgonmej-ui-button id="pictograms-search">Buscar</dgonmej-ui-button>
+    <dgonmej-ui-button id="pictograms-search"><Icon name="search" />Buscar</dgonmej-ui-button>
   </div>
   <p id="pictograms-status" role="status"></p>
   <ul id="pictograms-found" role="list"></ul>
   <div class="actions">
-    <dgonmej-ui-button id="pictograms-remove" variant="danger" hidden>Quitar pictograma</dgonmej-ui-button>
-    <dgonmej-ui-button id="pictograms-close" variant="secondary">Cerrar</dgonmej-ui-button>
+    <dgonmej-ui-button id="pictograms-remove" variant="danger" hidden><Icon name="trash-2" />Quitar pictograma</dgonmej-ui-button>
+    <dgonmej-ui-button id="pictograms-close" variant="secondary"><Icon name="x" />Cerrar</dgonmej-ui-button>
   </div>
 </dialog>
 

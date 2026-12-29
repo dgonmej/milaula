@@ -5,6 +5,7 @@
  */
 import Base from '../layouts/Base.astro';
 import Pin from '../components/Pin.astro';
+import Icon from '../components/Icon.astro';
 ---
 
 <Base title="Entrar" description="Entra en Milaula con tu cuenta del centro.">
@@ -25,13 +26,14 @@ import Pin from '../components/Pin.astro';
       </div>
       <p id="error" class="error" role="alert" hidden></p>
       <p id="wait" class="wait" role="status"></p>
-      <button id="submit" type="submit" class="submit" disabled>Entrar</button>
+      <button id="submit" type="submit" class="submit" disabled><Icon name="log-in" />Entrar</button>
     </form>
   </section>
 </Base>
 
 <script>
   import { api, ApiError, safeReturn } from '../lib/api.ts';
+  import { icon } from '../lib/icons.ts';
   import { SLOW, SLOW_MS, spinner } from '../lib/loading.ts';
 
   const form = document.querySelector<HTMLFormElement>('#form')!;
@@ -68,7 +70,7 @@ import Pin from '../components/Pin.astro';
       wait.textContent = '';
       show(e instanceof ApiError ? e.message : 'Algo ha fallado. Inténtalo de nuevo.');
       submit.disabled = false;
-      submit.textContent = 'Entrar';
+      submit.replaceChildren(icon('log-in'), 'Entrar');
       form.password.select();
     }
   });
@@ -128,6 +130,10 @@ import Pin from '../components/Pin.astro';
     position: absolute;
   }
   .submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ui-space-2);
     min-height: var(--ui-control-height);
     margin-top: var(--ui-space-2);
     font: inherit;

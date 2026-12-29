@@ -1179,3 +1179,83 @@ test('easy reading is put and taken from the options, and only the presentation 
   await choose(page, 'Opciones del tablero', 'Quitar lectura fácil');
   await expect.poll(() => state.easyRead).toBe(false);
 });
+
+/** Seven columns, more than any window has room for, and a site with a long address */
+function manyColumns(state: Awaited<ReturnType<typeof fakeApi>>) {
+  state.sections = Array.from({ length: 7 }, (_, i) => ({
+    id: `c${i}`,
+    name: `Columna ${i + 1}`,
+    cards: [
+      { id: `l${i}`, name: 'Relajación peces.url', size: 50, link: 'https://maestraymadreconfinada.actividadesdeinfantilyprimaria.blogspot.com/a' },
+      { id: `m${i}`, name: 'Pictoeduca materiales.url', size: 50, link: 'https://ejemplo.es' },
+    ],
+  }));
+}
+
+test('the columns are always side by side and are gone through sideways, from 320 to 1280 px', async ({ page }) => {
+  const state = await fakeApi(page);
+  manyColumns(state);
+  for (const width of [320, 375, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openBoard(page);
+    const tops = await page.locator('.column').evaluateAll((all) => all.map((one) => (one as HTMLElement).offsetTop));
+    expect(tops).toHaveLength(7);
+    expect(new Set(tops).size).toBe(1);
+    // The page itself does not move sideways, and nothing sticks out of its card
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    expect(await page.locator('.card .text').evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth).length)).toBe(0);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/columns-${width}.png` });
+  }
+  const next = page.getByRole('button', { name: 'Columnas siguientes' });
+  const previous = page.getByRole('button', { name: 'Columnas anteriores' });
+  await expect(previous).toHaveAttribute('aria-disabled', 'true');
+  for (let i = 0; i < 7 && (await next.getAttribute('aria-disabled')) === 'false'; i++) {
+    const before = await page.locator('#columns').evaluate((strip) => strip.scrollLeft);
+    await next.click();
+    await expect.poll(() => page.locator('#columns').evaluate((strip) => strip.scrollLeft)).toBeGreaterThan(before);
+    await page.waitForTimeout(500);
+  }
+  await expect(next).toHaveAttribute('aria-disabled', 'true');
+  await expect(column(page, 'Columna 7')).toBeInViewport({ ratio: 0.3 });
+  // A change draws the board again without going back to the first column
+  const before = await page.locator('#columns').evaluate((strip) => strip.scrollLeft);
+  await page.locator('[data-id="l6"] .options').click();
+  await page.getByRole('menuitem', { name: 'Bajar' }).click();
+  await expect(said(page)).toContainText('2 de 2 en «Columna 7»');
+  expect(await page.locator('#columns').evaluate((strip) => strip.scrollLeft)).toBe(before);
+  await choose(page, 'Opciones del tablero', 'Ver como muro');
+  await expect(next).toBeHidden();
+});
+
+test('a card held at the side of the window moves the columns', async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 800 });
+  const state = await fakeApi(page);
+  manyColumns(state);
+  await openBoard(page);
+  const handle = (await page.locator('[data-id="l0"] .handle').boundingBox())!;
+  await page.mouse.move(handle.x + 10, handle.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(600, handle.y + 20, { steps: 5 });
+  await page.mouse.move(1000, handle.y + 20, { steps: 15 });
+  await page.waitForTimeout(250);
+  await page.mouse.move(1001, handle.y + 21);
+  await expect.poll(() => page.locator('#columns').evaluate((strip) => strip.scrollLeft)).toBeGreaterThan(300);
+  await page.mouse.up();
+});
+
+test('the buttons with words have an icon that screen readers skip', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fakeApi(page);
+  await openBoard(page);
+  for (const name of ['Añadir', 'Añadir a «Leemos»', 'Presentar', 'Compartir', 'Opciones del tablero', 'Salir'])
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+  for (const place of ['#board-options .button-icon', '.column .add .button-icon', '#board-present .button-icon', '#board-share .button-icon', '[data-sign-out] .button-icon'])
+    await expect(page.locator(place).first()).toHaveAttribute('aria-hidden', 'true');
+  await choose(page, 'Añadir', 'Nueva sección');
+  await expect(page.locator('dgonmej-ui-dialog dgonmej-ui-button .button-icon')).toHaveCount(2);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/dialog.png` });
+  await page.keyboard.press('Escape');
+  // Its text changes with what is being done
+  await choose(page, 'Añadir a «Leemos»', 'Grabar audio');
+  await expect(page.locator('#recorder-close .button-icon')).toHaveCount(1);
+});
