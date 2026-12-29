@@ -28,7 +28,7 @@ const labels = [
 
   <p id="status" class="status paper" role="status" hidden></p>
   <div id="columns" class="columns"></div>
-  <Credits />
+  <Credits slot="credits" />
 
   {kinds.map((kind) => (
     <template data-card={kind}>
