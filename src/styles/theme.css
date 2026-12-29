@@ -4,7 +4,8 @@
  * Schoolbell (school handwriting) for titles, Lexend (made for easy reading) for everything else.
  * Light only for now (decided on 2026-12-21): the paper and the cork are the look. Base.astro sets data-theme="light",
  * which keeps the dark tokens of dgonmej-ui out.
- * Every text pair meets WCAG AA (4.5:1, controls 3:1). Text never sits directly on the cork: always on paper.
+ * Every text pair meets WCAG AA (4.5:1, controls 3:1). Text never sits directly on the cork: always on paper, or on
+ * the blackboard of the home page.
  */
 
 :root {
@@ -40,6 +41,13 @@
   --ml-note-blue: #e3edfc;
   --ml-note-purple: #ede4fb;
   --ml-note-cream: #fff0c2;
+  /* The blackboard of the home page and its chalks (white and yellow, those of the text, are well over 4.5:1 on it) */
+  --ml-slate: #23473b;
+  --ml-chalk: #fdfbf2;
+  --ml-chalk-yellow: #ffe27a;
+  --ml-chalk-pink: #ffc2d9;
+  --ml-chalk-blue: #bfe0ff;
+  --ml-chalk-green: #c3efc0;
   /* Tape, half transparent over the paper */
   --ml-tape-red: rgb(229 72 77 / 0.55);
   --ml-tape-blue: rgb(47 111 219 / 0.5);
@@ -80,7 +88,8 @@
   --ui-material-border: var(--ui-color-separator);
   --ui-material-text: var(--ml-ink);
   --ui-material-blur: none;
-  color-scheme: light;
+  /* «only»: or Safari 27.3, with its Adaptive Dark Mode, paints dark a theme that has no dark version */
+  color-scheme: light only;
 }
 
 *,

@@ -1,21 +1,26 @@
 /* What a file is, for its card and its viewer. */
 import type { CardItem } from './api.ts';
+import { embedOf } from './embeds.ts';
 
-export type Viewer = 'pdf' | 'image' | 'video' | 'audio' | 'office';
+export type Viewer = 'pdf' | 'image' | 'video' | 'audio' | 'office' | 'embed';
 type Description = { kind: string; what: string; viewer?: Viewer };
 
 const extension = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
 export const baseName = (name: string) => name.replace(/\.[A-Za-z0-9]{1,10}$/, '') || name;
 
 /** The card's icon, what it is and, if it can be seen here, with which viewer */
-export function describe(card: Pick<CardItem, 'name' | 'mimeType'>): Description {
+export function describe(card: Pick<CardItem, 'name' | 'mimeType' | 'link'>): Description {
   const mime = card.mimeType ?? '';
   const ext = extension(card.name);
   if (mime === 'application/pdf' || ext === 'pdf') return { kind: 'book', what: 'PDF', viewer: 'pdf' };
   if (mime.startsWith('image/')) return { kind: 'image', what: 'Imagen', viewer: 'image' };
   if (mime.startsWith('video/')) return { kind: 'video', what: 'Vídeo', viewer: 'video' };
   if (mime.startsWith('audio/')) return { kind: 'music', what: 'Audio', viewer: 'audio' };
-  if (ext === 'url' || ext === 'webloc') return { kind: 'link', what: 'Enlace' };
+  if (ext === 'url' || ext === 'webloc') {
+    // Those of some services are seen here (ML-33)
+    const embed = embedOf(card.link);
+    return embed ? { kind: embed.kind, what: embed.what, viewer: 'embed' } : { kind: 'link', what: 'Enlace' };
+  }
   // Those of Office are seen with Microsoft's viewer (ML-30)
   const viewer = ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext) ? ('office' as const) : undefined;
   if (['ppt', 'pptx', 'odp', 'key'].includes(ext)) return { kind: 'cards', what: 'Presentación', viewer };

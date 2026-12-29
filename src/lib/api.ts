@@ -15,7 +15,7 @@ export type CardItem = {
   mimeType?: string;
   modified?: string;
   webUrl?: string;
-  /** Temporary address of a preview made by OneDrive */
+  /** Temporary address of a preview made by OneDrive; of a link, the image of its page, given by the API */
   thumbnail?: string;
   /** Only in links: where they go */
   link?: string;

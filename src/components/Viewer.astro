@@ -1,5 +1,5 @@
 ---
-/* Where a card's file is seen big: PDF, image, video, audio or Office document (src/lib/viewer.ts fills it in). */
+/* Where a card's file is seen big: PDF, image, video, audio, Office document or a video from elsewhere (src/lib/viewer.ts fills it in). */
 ---
 
 <dialog id="viewer" class="viewer" aria-labelledby="viewer-title">
@@ -99,6 +99,15 @@
     min-height: 14rem;
     border: 0;
     background: var(--ml-paper);
+  }
+  .content :global(iframe.is-video) {
+    flex: none;
+    width: min(100%, calc((100dvh - 12rem) * 16 / 9));
+    min-width: min(100%, 20rem);
+    height: auto;
+    min-height: 0;
+    margin: auto;
+    aspect-ratio: 16 / 9;
   }
   .content :global(canvas) {
     flex: none;

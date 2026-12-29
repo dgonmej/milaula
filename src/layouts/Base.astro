@@ -39,7 +39,7 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     <meta property="og:locale" content="es_ES" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <meta name="theme-color" content="#fffdf6" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light only" />
   </head>
   <body>
     <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -95,6 +95,13 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     display: flex;
     justify-content: center;
     padding: 0 var(--ui-space-4) var(--ui-space-8);
+  }
+  /* On a page shorter than the window, at the very bottom: as far down as the body goes, which fills the window */
+  @media screen {
+    .foot {
+      position: sticky;
+      top: 100dvh;
+    }
   }
   .foot div {
     display: grid;

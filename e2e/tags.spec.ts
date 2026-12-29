@@ -11,8 +11,8 @@ async function open(page: Page, { layout = 'columns', tagged = true } = {}) {
   const state = {
     patches: [] as unknown[],
     cards: [
-      note('n1', 'Sumas', tagged ? { grade: 'primary1', subject: 'math', support: 'none' } : {}),
-      note('n2', 'Cuento', tagged ? { grade: 'primary2', subject: 'language', support: 'high' } : {}),
+      note('n1', 'Sumas', tagged ? { grade: 'primary1', subject: 'math', support: 'reinforcement' } : {}),
+      note('n2', 'Cuento', tagged ? { grade: 'primary2', subject: 'language', support: 'adapted' } : {}),
       note('n3', 'Restas', tagged ? { grade: 'primary2', subject: 'math' } : {}),
       note('n4', 'Recreo'),
     ],
@@ -64,11 +64,11 @@ test('tags are put, changed and taken away', async ({ page }) => {
   const choose = (field: string, label: string) => page.getByLabel(field, { exact: true }).selectOption({ label });
   await edit(page, 'Recreo');
   await choose('Curso', '3.º de Primaria');
-  await choose('Nivel de apoyo', 'Sin apoyo');
+  await choose('Nivel de apoyo', 'Refuerzo');
   await page.getByRole('button', { name: 'Guardar' }).click();
   const card = page.locator('[data-id="n4"]');
-  await expect(card.locator('.card-tags li')).toHaveText(['3.º de Primaria', 'Sin apoyo']);
-  expect(state.patches).toEqual([{ grade: 'primary3', subject: null, support: 'none' }]);
+  await expect(card.locator('.card-tags li')).toHaveText(['3.º de Primaria', 'Refuerzo']);
+  expect(state.patches).toEqual([{ grade: 'primary3', subject: null, support: 'reinforcement' }]);
 
   await edit(page, 'Recreo');
   await choose('Curso', 'Sin curso');
@@ -108,10 +108,10 @@ test('filtering with the keyboard: values add up, lists narrow down, and nothing
 test('a card changed so that it no longer fits goes out of sight, and the focus to the notice', async ({ page }) => {
   await open(page);
   await summary(page).click();
-  await tick(page, 'Nivel de apoyo', 'Mucho apoyo');
+  await tick(page, 'Nivel de apoyo', 'Adaptación curricular (AC)');
   await expect.poll(() => shown(page)).toEqual(['n2']);
   await edit(page, 'Cuento');
-  await page.getByLabel('Nivel de apoyo', { exact: true }).selectOption({ label: 'Algo de apoyo' });
+  await page.getByLabel('Nivel de apoyo', { exact: true }).selectOption({ label: 'Ampliación (altas capacidades)' });
   await page.getByRole('button', { name: 'Guardar' }).click();
   // No card has that level any more: the filter goes with it
   await expect(page.locator('#filter-notice')).toBeHidden();
@@ -148,4 +148,24 @@ test('neither presenting nor printing shows the tags', async ({ page }) => {
   const show = page.getByRole('dialog', { name: 'Presentación del tablero' });
   await expect(show).toContainText('1 de 4');
   await expect(show).not.toContainText('Primaria');
+});
+
+test('the lists have titles that cannot be chosen, and what is meant for special needs', async ({ page }) => {
+  const state = await open(page, { tagged: false });
+  await edit(page, 'Recreo');
+  await expect(page.getByText('Describe el material, nunca a un alumno o alumna.')).toBeVisible();
+  const titles = (field: string) => page.getByLabel(field, { exact: true }).locator('option:disabled');
+  await expect(titles('Curso')).toHaveText(['Infantil', 'Primaria', 'Aula enclave y grupos']);
+  await expect(titles('Área')).toHaveText(['Áreas de Primaria', 'Ámbitos de aula enclave', 'Aprendizajes de apoyo', 'Otras']);
+  await expect(titles('Nivel de apoyo')).toHaveCount(0);
+  await page.getByLabel('Curso', { exact: true }).selectOption('enclave');
+  await page.getByLabel('Área', { exact: true }).selectOption('communication');
+  await page.getByLabel('Nivel de apoyo', { exact: true }).selectOption('significant');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect.poll(() => state.patches).toEqual([{ grade: 'enclave', subject: 'communication', support: 'significant' }]);
+  await expect(page.locator('[data-id="n4"] .card-tags li')).toHaveText(['Aula enclave', 'Comunicación y representación', 'Adaptación significativa (ACUS)']);
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(() => overflow(page)).toBeLessThanOrEqual(0);
+  }
 });

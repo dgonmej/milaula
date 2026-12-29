@@ -64,7 +64,7 @@ function cardElement(card: CardItem, i: number) {
     link.href = page ?? fileUrl(card);
     link.rel = 'noopener noreferrer';
   }
-  element.querySelector('p')!.textContent = note ? card.text! : page ? `Enlace a ${site(page)}` : `${what}, ${size(card.size)}`;
+  element.querySelector('p')!.textContent = note ? card.text! : page ? (viewer ? what : `Enlace a ${site(page)}`) : `${what}, ${size(card.size)}`;
 
   if (card.pictogram) element.querySelector('.text')!.before(pictogramImage(pictogramUrl(card.pictogram)));
 

@@ -1,6 +1,7 @@
 /* Shows a card's file in the Viewer dialog. */
 import type { CardItem } from './api.ts';
-import { baseName, type Viewer } from './files.ts';
+import { embedOf } from './embeds.ts';
+import { baseName, webAddress, type Viewer } from './files.ts';
 import { showFile } from './media.ts';
 
 const element = <T extends HTMLElement>(id: string) => document.querySelector<T>(`#viewer${id}`)!;
@@ -34,16 +35,20 @@ export function view(card: CardItem, viewer: Viewer, url: string) {
   };
 
   element('-title').textContent = baseName(card.name);
-  open.hidden = !card.webUrl;
-  open.textContent = 'Abrir en OneDrive';
-  if (card.webUrl) open.href = card.webUrl;
+  // A video from elsewhere may not let itself be seen here: there is always a way to its page
+  const embed = viewer === 'embed' ? embedOf(card.link) : undefined;
+  const elsewhere = embed ? webAddress(card.link) : card.webUrl;
+  const place = embed?.service ?? 'OneDrive';
+  open.hidden = !elsewhere;
+  open.textContent = `Abrir en ${place}`;
+  if (elsewhere) open.href = elsewhere;
   dialog.showModal();
   // The arrows scroll the pages from the start
   content.focus();
   const closed = new Promise<void>((resolve) => dialog.addEventListener('close', () => resolve(), { once: true }));
   clean = showFile(content, card, viewer, url, say, (reason) => {
     const message = reason ?? 'No se puede ver aquí.';
-    say(card.webUrl ? `${message} Prueba a abrirlo en OneDrive.` : message);
+    say(elsewhere ? `${message} Prueba a abrirlo en ${place}.` : message);
     // With the secret link there is no OneDrive to go to: the file can still be taken home
     if (viewer !== 'office' || card.webUrl) return;
     open.textContent = 'Descargar el archivo';

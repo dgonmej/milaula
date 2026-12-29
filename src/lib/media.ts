@@ -1,8 +1,9 @@
 /*
- * Puts a card's file inside an element: PDF, image, video, audio or Office document. Used by the viewer and by the
+ * Puts a card's file inside an element: PDF, image, video, audio, Office document or a video from elsewhere. Used by the viewer and by the
  * presentation.
  */
 import { api, messageOf, type CardItem } from './api.ts';
+import { embedOf } from './embeds.ts';
 import { baseName, type Viewer } from './files.ts';
 import { canRetry, retryButton, spinner, waiting } from './loading.ts';
 
@@ -97,6 +98,29 @@ function put(
       clearTimeout(timer);
       frame.onload = null;
       notice.remove();
+      frame.remove();
+    };
+  }
+
+  if (viewer === 'embed') {
+    const embed = embedOf(card.link)!;
+    const frame = document.createElement('iframe');
+    frame.className = `embed is-${embed.kind}`;
+    frame.title = name;
+    frame.allow = 'fullscreen; encrypted-media; picture-in-picture';
+    // YouTube wants to know which site it is on; it is told no more than that
+    frame.referrerPolicy = 'strict-origin-when-cross-origin';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+    const timer = setTimeout(failed, FRAME_MS);
+    frame.onload = () => {
+      clearTimeout(timer);
+      seen();
+    };
+    frame.src = embed.src;
+    content.append(frame);
+    return () => {
+      clearTimeout(timer);
+      frame.onload = null;
       frame.remove();
     };
   }

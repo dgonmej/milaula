@@ -397,6 +397,17 @@ test('a link is pasted, even without https, and its card shows where it goes', a
   expect(state.calls).toEqual(['POST /boards/b1/links {"sectionId":"s2","name":"Juego","url":"https://ejemplo.es/juego"}']);
 });
 
+test('a link can be pasted without a title: the API gives it that of the page', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await choose(page, 'Añadir a «Jugamos»', 'Pegar enlace');
+  await page.getByRole('button', { name: 'Añadir enlace' }).click();
+  await expect(page.getByText('Rellena este dato.')).toHaveCount(1);
+  await page.getByLabel('Dirección').fill('https://ejemplo.es/juego');
+  await page.getByRole('button', { name: 'Añadir enlace' }).click();
+  await expect.poll(() => state.calls).toEqual(['POST /boards/b1/links {"sectionId":"s2","url":"https://ejemplo.es/juego"}']);
+});
+
 test('an address that is not a web page never becomes a link', async ({ page }) => {
   const state = await fakeApi(page);
   const card = state.sections[0]!.cards.find(({ id }) => id === 'f3')! as { link?: string; webUrl?: string };

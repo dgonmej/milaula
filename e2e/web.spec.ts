@@ -158,3 +158,25 @@ test('a board that does not exist says so', async ({ page }) => {
   await page.goto('/tablero/?id=NOPE');
   await expect(page.getByRole('status')).toHaveText('Este tablero no existe o se ha borrado.');
 });
+
+test('the footer is at the bottom of the window or, on a long page, after everything', async ({ page }) => {
+  // A system in dark mode changes nothing: there is only a light theme
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.route('**/api/**', (route) => route.fulfill({ status: 401, json: { error: 'Sin sesión' } }));
+  for (const path of ['/', '/entrar/', '/no-existe/']) {
+    await page.goto(path);
+    for (const [width, height] of [[1280, 1400], [375, 1800], [320, 400], [1280, 400]] as const) {
+      await page.setViewportSize({ width, height });
+      const place = () =>
+        page.evaluate(() => {
+          scrollTo(0, 0);
+          const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+          return { left: document.documentElement.scrollHeight - Math.round(box('.foot').bottom), clear: box('.foot').top >= box('main').bottom - 1 };
+        });
+      await expect.poll(place, { message: `${path} ${width}×${height}` }).toEqual({ left: 0, clear: true });
+    }
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute('content', 'light only');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme)).toMatch(/^(light only|only light)$/);
+    expect(await page.evaluate(() => getComputedStyle(document.querySelector('.paper')!).backgroundColor)).toBe('rgb(255, 253, 246)');
+  }
+});

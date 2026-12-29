@@ -18,7 +18,7 @@ import {
   type Layout,
 } from '../lib/api.ts';
 import { cardFilter, TAG_LISTS, tagList } from '../lib/card-tags.ts';
-import type { Details } from '../lib/catalog.ts';
+import { choices, type Details } from '../lib/catalog.ts';
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { coverForm } from '../lib/cover.ts';
 import { ask } from '../lib/dialogs.ts';
@@ -55,7 +55,6 @@ const LOOSE = 'Para empezar';
 /** In the list of sections, where null cannot be a value */
 const LOOSE_VALUE = 'loose';
 const NO_COLOR = 'none';
-/** Not «none»: that is a support level */
 const NO_TAG = 'unset';
 const COLORS = [
   { value: NO_COLOR, label: 'Sin color' },
@@ -373,14 +372,15 @@ async function addLink(sectionId: string | null) {
   let created = '';
   const done = await ask({
     heading: 'Pegar un enlace',
+    description: 'Los vídeos de YouTube y Vimeo y los archivos públicos de Google Drive se ven en el tablero. Las demás webs se abren aparte.',
     fields: [
       { name: 'url', label: 'Dirección', type: 'url', placeholder: 'https://' },
-      { name: 'name', label: 'Título de la tarjeta' },
+      { name: 'name', label: 'Título de la tarjeta (opcional)', helper: 'Vacío, se pone el de la página.', optional: true },
     ],
     action: 'Añadir enlace',
     run: async ({ url, name }) => {
       const address = /^[a-z][a-z0-9+.-]*:/i.test(url!) ? url : `https://${url}`;
-      created = (await send<{ id: string }>('POST', `${boardPath(id)}/links`, { sectionId, name, url: address })).id;
+      created = (await send<{ id: string }>('POST', `${boardPath(id)}/links`, { sectionId, name: name || undefined, url: address })).id;
     },
   });
   if (!done) return;
@@ -392,12 +392,12 @@ async function addLink(sectionId: string | null) {
 async function editTags(card: CardItem, path: string) {
   const done = await ask({
     heading: `Curso, área y apoyo de «${nameOf(card)}»`,
-    description: 'Para filtrar el tablero. No se ve en el enlace secreto, al presentar ni al imprimir.',
+    description: 'Para filtrar el tablero. Describe el material, nunca a un alumno o alumna. No se ve en el enlace secreto, al presentar ni al imprimir.',
     fields: TAG_LISTS.map(({ key, name, none, list }) => ({
       name: key,
       label: name,
       value: card[key] ?? NO_TAG,
-      options: [{ value: NO_TAG, label: none }, ...Object.entries(list).map(([value, label]) => ({ value, label }))],
+      options: choices(list, { value: NO_TAG, label: none }),
     })),
     action: 'Guardar',
     run: async (values) => {
@@ -653,7 +653,7 @@ function cardElement(card: CardItem, moves: Moves) {
   element.style.setProperty('--tilt', `${tilts[i % tilts.length]}deg`);
   element.querySelector('.pin circle')?.setAttribute('fill', `var(--ml-${pins[i % pins.length]})`);
 
-  // What can be seen here opens here; links go to their page and the rest, to OneDrive
+  // What can be seen here opens here; the other links go to their page and the rest, to OneDrive
   // A note has nothing to open
   const link = element.querySelector<HTMLAnchorElement>('.open');
   const page = webAddress(card.link);
@@ -678,7 +678,7 @@ function cardElement(card: CardItem, moves: Moves) {
     link.textContent = name;
     link.href = target;
   } else link.replaceWith(name);
-  element.querySelector('p')!.textContent = note ? card.text! : page ?`Enlace a ${site(page)}` : `${what}, ${size(card.size)}`;
+  element.querySelector('p')!.textContent = note ? card.text! : page ? (viewer ? what : `Enlace a ${site(page)}`) : `${what}, ${size(card.size)}`;
 
   const thumb = element.querySelector<HTMLImageElement>('.thumb')!;
   if (card.thumbnail) {

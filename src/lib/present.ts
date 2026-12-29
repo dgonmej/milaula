@@ -36,6 +36,16 @@ function link(text: string, href: string) {
   return anchor;
 }
 
+/** The preview of a card, if it has one */
+function cover(card: CardItem) {
+  if (!card.thumbnail) return [];
+  const image = new Image();
+  image.alt = '';
+  image.onerror = () => image.remove();
+  image.src = card.thumbnail;
+  return [image];
+}
+
 function show(next: number) {
   index = Math.min(Math.max(next, 0), cards.length - 1);
   const card = cards[index]!;
@@ -70,22 +80,30 @@ function show(next: number) {
   title.textContent = baseName(card.name);
   if (pictogram) title.prepend(pictogram);
   stage.append(title);
-  const { viewer } = describe(card);
+  const { kind, viewer } = describe(card);
   const page = webAddress(card.link);
   // Office documents are only sent to Microsoft when their card is opened, not in passing
-  if (viewer && viewer !== 'office') {
+  if (viewer === 'embed') {
+    // Nothing is asked of YouTube and the like until it is wanted, not in passing
+    const start = document.createElement('button');
+    start.type = 'button';
+    start.className = 'slide-play';
+    start.append(...cover(card), `${kind === 'video' ? 'Ver el vídeo' : 'Ver el archivo'}`);
+    start.addEventListener('click', () => {
+      start.remove();
+      stage.focus();
+      const away = link(`Abrir en ${site(page!)}`, page!);
+      away.classList.add('is-small');
+      clean = showFile(stage, card, viewer, '', say, () => say('No se puede ver aquí.'));
+      stage.append(away);
+    });
+    stage.append(start);
+  } else if (viewer && viewer !== 'office') {
     clean = showFile(stage, card, viewer, how.file(card), say, () => say('No se puede ver aquí.'));
   } else if (page) {
-    stage.append(link(`Abrir ${site(page)}`, page));
+    stage.append(...cover(card), link(`Abrir ${site(page)}`, page));
   } else {
-    if (card.thumbnail) {
-      const image = new Image();
-      image.alt = '';
-      image.onerror = () => image.remove();
-      image.src = card.thumbnail;
-      stage.append(image);
-    }
-    stage.append(link('Abrir el archivo', webAddress(card.webUrl) ?? how.file(card)));
+    stage.append(...cover(card), link('Abrir el archivo', webAddress(card.webUrl) ?? how.file(card)));
   }
 }
 
