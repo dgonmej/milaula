@@ -2,9 +2,11 @@
  * Calls to milaula-api from the browser (same address: /api/...). The session travels in an httpOnly cookie.
  */
 
-export type User = { id: number; email: string; name: string; role: 'admin' | 'teacher' };
+import type { Details, Tags } from './catalog.ts';
 
-export type BoardSummary = { id: string; name: string; items: number; modified?: string };
+export type User ={ id: number; email: string; name: string; role: 'admin' | 'teacher' };
+
+export type BoardSummary = { id: string; name: string; items: number; modified?: string } & Details;
 
 export type CardItem = {
   id: string;
@@ -25,9 +27,12 @@ export type CardItem = {
   /** Place on the wall, if it has been given one: x from 0 to 1000 across, y in pixels */
   x?: number;
   y?: number;
-};
+  /** School year, subject and support level (ML-18); never in the answer of the secret link */
+} & Tags;
 
 export type CardColor = 'yellow' | 'blue' | 'green' | 'pink' | 'purple';
+
+export type Layout = 'columns' | 'wall' | 'timeline';
 
 export type Board = {
   id: string;
@@ -35,12 +40,13 @@ export type Board = {
   webUrl?: string;
   /** Changes with anything inside its folder in OneDrive; missing if the API does not know it yet */
   version?: string;
-  /** Sections as columns, or free cards on a wall */
-  layout?: 'columns' | 'wall';
+  /** Sections as columns, free cards on a wall, or numbered steps in the order of the columns */
+  layout?: Layout;
   /** What the pupils see (the secret link and the presentation), bigger and plainer */
   easyRead?: boolean;
   sections: { id: string | null; name: string | null; pictogram?: number; cards: CardItem[] }[];
-};
+  /** Cover, subject and school year (ML-31); never in the answer of the secret link */
+} & Details;
 
 /** The API answered with an error; message is already in Spanish, for the user */
 export class ApiError extends Error {

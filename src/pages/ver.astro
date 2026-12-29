@@ -8,6 +8,7 @@ import Base from '../layouts/Base.astro';
 import Card, { type Kind } from '../components/Card.astro';
 import Label from '../components/Label.astro';
 import Credits from '../components/Credits.astro';
+import Skeleton from '../components/Skeleton.astro';
 import Presenter from '../components/Presenter.astro';
 import Viewer from '../components/Viewer.astro';
 import '../styles/board.css';
@@ -22,13 +23,14 @@ const labels = [
 
 <Base title="Tablero compartido" description="Un tablero de Milaula." unlisted>
   <div class="board-head paper">
-    <h1 id="board-name" class="hand">Cargando…</h1>
+    <h1 id="board-name" class="hand"><span class="later">Cargando…</span></h1>
     <dgonmej-ui-button id="present" hidden>Presentar</dgonmej-ui-button>
   </div>
 
   <p id="status" class="status paper" role="status" hidden></p>
+  <Skeleton />
   <div id="columns" class="columns"></div>
-  <Credits />
+  <Credits slot="credits" />
 
   {kinds.map((kind) => (
     <template data-card={kind}>

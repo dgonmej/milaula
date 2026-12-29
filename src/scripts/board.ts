@@ -15,14 +15,21 @@ import {
   type Board,
   type CardColor,
   type CardItem,
+  type Layout,
 } from '../lib/api.ts';
+import { cardFilter, TAG_LISTS, tagList } from '../lib/card-tags.ts';
+import type { Details } from '../lib/catalog.ts';
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
+import { coverForm } from '../lib/cover.ts';
 import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { canRetry, failed, forgetFailure, pageLoading, retryButton, SLOW, SLOW_MS, spinner, working } from '../lib/loading.ts';
 import { choosePictogram, pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
+import { printable, printBoard } from '../lib/print.ts';
 import { recordAudio } from '../lib/recorder.ts';
 import { share } from '../lib/share.ts';
+import { numberSteps } from '../lib/timeline.ts';
 import { enqueue } from '../lib/upload-queue.ts';
 import { uploadFile } from '../lib/upload.ts';
 import { view } from '../lib/viewer.ts';
@@ -48,6 +55,8 @@ const LOOSE = 'Para empezar';
 /** In the list of sections, where null cannot be a value */
 const LOOSE_VALUE = 'loose';
 const NO_COLOR = 'none';
+/** Not «none»: that is a support level */
+const NO_TAG = 'unset';
 const COLORS = [
   { value: NO_COLOR, label: 'Sin color' },
   { value: 'yellow', label: 'Amarillo' },
@@ -120,8 +129,15 @@ async function draw(focusOn?: string) {
   const target = selector && document.querySelector<Ui>(selector);
   if (!target) return;
   // Where it was, without moving the page: they may be looking at something else by now
+  // A card that the filter has just taken out of sight cannot have it
+  if (target.closest('.is-out')) return find('#filter-clear').focus();
   target.focus({ preventScroll: !focusOn });
 }
+
+const filter = cardFilter(async () => {
+  await draw();
+  announcer.textContent = filter.said();
+});
 
 /** What is seen of a board. The addresses of the previews are others on every reading, so only whether there is one */
 const seen = ({ name, layout, easyRead, sections }: Board) =>
@@ -167,10 +183,13 @@ async function catchUp() {
 
 /** After a change that did work: if reading the board fails, that is the only thing to tell */
 async function refreshOrSay(focusOn?: string) {
+  const end = working('Actualizando el tablero…');
   try {
     await refresh(focusOn);
   } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
+    failed(messageOf(error), canRetry(error) ? () => refreshOrSay(focusOn) : undefined);
+  } finally {
+    end();
   }
 }
 
@@ -178,9 +197,11 @@ async function refreshOrSay(focusOn?: string) {
  * A move is seen at once and then sent. When the last one has been answered the board is read again, which also
  * undoes on screen what the API has refused.
  */
-async function move(apply: () => string, path: string, [method, body]: ['POST' | 'PATCH', unknown], itemId?: string) {
+async function move(apply: () => string, path: string, [method, body]: ['POST' | 'PATCH', unknown], retry: () => unknown, itemId?: string) {
   // The readings under way are from before
   lastRead++;
+  forgetFailure();
+  const end = working('Guardando…');
   const result = apply();
   if (movesLeft++ === 0) addEventListener('beforeunload', warn);
   const sent = moving.then(() => send(method, path, body));
@@ -190,12 +211,17 @@ async function move(apply: () => string, path: string, [method, body]: ['POST' |
     await sent;
     announcer.textContent = result;
   } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
+    failed(messageOf(error), retry);
+  } finally {
+    end();
   }
   if (--movesLeft > 0) return;
   removeEventListener('beforeunload', warn);
   await refreshOrSay();
 }
+
+/** The card as it is now: it is another object after each reading */
+const cardNow = (cardId: string) => board.sections.flatMap((section) => section.cards).find(({ id }) => id === cardId);
 
 const titleOf = (section: Section) => section.name ?? LOOSE;
 /** A note has no extension to take off: its name is how it starts */
@@ -214,7 +240,11 @@ function moveCard(card: CardItem, sectionId: string | null, before: string | nul
     board.sections = board.sections.filter((section) => section.id !== null || section.cards.length > 0);
     return `«${nameOf(card)}», ${to.cards.indexOf(card) + 1} de ${to.cards.length} en «${titleOf(to)}»`;
   };
-  return move(apply, `${cardPath(id, card.id)}/move`, ['POST', { sectionId, before }], keepFocus ? card.id : undefined);
+  const retry = () => {
+    const current = cardNow(card.id);
+    if (current) moveCard(current, sectionId, before, keepFocus);
+  };
+  return move(apply, `${cardPath(id, card.id)}/move`, ['POST', { sectionId, before }], retry, keepFocus ? card.id : undefined);
 }
 
 async function chooseSection(card: CardItem, places: { value: string; label: string }[]) {
@@ -241,11 +271,19 @@ function moveSection(section: Section, index: number) {
     board.sections = [...loose, ...sections];
     return `Sección «${titleOf(section)}», ${index + 1} de ${sections.length}`;
   };
-  return move(apply, `${boardPath(id)}/sections/${encodeURIComponent(section.id!)}`, ['PATCH', { index }], section.id!);
+  const retry = () => {
+    const current = board.sections.find((other) => other.id === section.id);
+    if (current) moveSection(current, index);
+  };
+  return move(apply, `${boardPath(id)}/sections/${encodeURIComponent(section.id!)}`, ['PATCH', { index }], retry, section.id!);
 }
 
 function upload(sectionId: string | null, files: Iterable<File>) {
-  enqueue(id, sectionId, files, () => refreshOrSay());
+  enqueue(id, sectionId, files, () => {
+    // As with a note: what has just been added must be seen
+    filter.clear();
+    return refreshOrSay();
+  });
 }
 
 function chooseFiles(sectionId: string | null) {
@@ -274,6 +312,7 @@ async function addAudio(sectionId: string | null) {
   const done = await recordAudio((file, onProgress, signal) => uploadFile(id, sectionId, file, onProgress, signal));
   if (!done) return;
   toast.show('Audio añadido', { variant: 'success' });
+  filter.clear();
   await refreshOrSay();
 }
 
@@ -298,7 +337,10 @@ async function addNote(sectionId: string | null) {
   const done = await writeNote('Escribir una nota', 'Añadir nota', async (note) => {
     created = (await send<{ id: string }>('POST', `${boardPath(id)}/notes`, { sectionId, ...note })).id;
   });
-  if (done) await refreshOrSay(created);
+  if (!done) return;
+  // A new card has no tags: with a filter on it would not be seen
+  filter.clear();
+  await refreshOrSay(created);
 }
 
 async function editNote(card: CardItem, path: string) {
@@ -341,7 +383,29 @@ async function addLink(sectionId: string | null) {
       created = (await send<{ id: string }>('POST', `${boardPath(id)}/links`, { sectionId, name, url: address })).id;
     },
   });
-  if (done) await refreshOrSay(created);
+  if (!done) return;
+  filter.clear();
+  await refreshOrSay(created);
+}
+
+/** School year, subject and support level: all optional, and only seen with an account */
+async function editTags(card: CardItem, path: string) {
+  const done = await ask({
+    heading: `Curso, área y apoyo de «${nameOf(card)}»`,
+    description: 'Para filtrar el tablero. No se ve en el enlace secreto, al presentar ni al imprimir.',
+    fields: TAG_LISTS.map(({ key, name, none, list }) => ({
+      name: key,
+      label: name,
+      value: card[key] ?? NO_TAG,
+      options: [{ value: NO_TAG, label: none }, ...Object.entries(list).map(([value, label]) => ({ value, label }))],
+    })),
+    action: 'Guardar',
+    run: async (values) => {
+      const tags = TAG_LISTS.map(({ key }) => [key, values[key] === NO_TAG ? null : values[key]]);
+      await send('PATCH', path, Object.fromEntries(tags));
+    },
+  });
+  if (done) await refreshOrSay(card.id);
 }
 
 async function addSection() {
@@ -386,6 +450,27 @@ async function remove(heading: string, description: string, action: string, path
   nameEl.focus();
 }
 
+/** How the board is found in the list (ML-31); nothing of this is seen on the board itself */
+async function editDetails() {
+  const cover = coverForm(board, () => board.name);
+  let chosen: Details = {};
+  const done = await ask({
+    heading: 'Portada, materia y curso',
+    description: 'Para encontrar el tablero en «Tus tableros». No se ve en el enlace secreto.',
+    fields: cover.fields,
+    extra: cover.element,
+    action: 'Guardar',
+    run: async (values) => {
+      chosen = cover.read(values);
+      const { color = null, pictogram = null, subject = null, grade = null } = chosen;
+      await send('PATCH', boardPath(id), { details: { color, pictogram, subject, grade } });
+    },
+  });
+  if (!done) return;
+  Object.assign(board, { color: undefined, pictogram: undefined, subject: undefined, grade: undefined }, chosen);
+  toast.show('Portada, materia y curso guardados', { variant: 'success' });
+}
+
 let duplicating = false;
 
 /** Says how the copy goes, above the board; it takes long, so nothing else has to wait for it */
@@ -404,8 +489,9 @@ async function duplicate() {
   duplicating = true;
   const notice = find('#copy-notice');
   notice.classList.remove('is-error');
-  notice.textContent = 'Duplicando el tablero… Puede tardar un poco.';
+  notice.replaceChildren(spinner(), 'Duplicando el tablero… Puede tardar un poco.');
   notice.hidden = false;
+  const slow = setTimeout(() => notice.replaceChildren(spinner(), `Duplicando el tablero… ${SLOW}`), SLOW_MS);
   try {
     const copy = await copiedBoard(copyId);
     const link = document.createElement('a');
@@ -413,9 +499,15 @@ async function duplicate() {
     link.textContent = 'Abrir la copia';
     notice.replaceChildren('La copia ya está lista.', link);
   } catch (error) {
-    notice.textContent = messageOf(error);
+    // Asked again, the dialog opens: if it is left there, the notice does not stay without its button
+    const again = retryButton(() => {
+      notice.hidden = true;
+      duplicate();
+    });
+    notice.replaceChildren(messageOf(error), ' ', again);
     notice.classList.add('is-error');
   } finally {
+    clearTimeout(slow);
     duplicating = false;
   }
 }
@@ -454,12 +546,12 @@ const allCards = () => board.sections.flatMap((section) => section.cards);
 const isWall = () => board.layout === 'wall';
 
 /** Saves places on the wall, seen at once like any move */
-function placeCards(cardId: string, places: Placed[], said: () => string) {
+function placeCards(cardId: string, places: Placed[], said: () => string): Promise<void> {
   const apply = () => {
     for (const { id: placed, x, y } of places) Object.assign(allCards().find((card) => card.id === placed) ?? {}, { x, y });
     return said();
   };
-  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], cardId);
+  return move(apply, `${boardPath(id)}/wall`, ['PATCH', { cards: places }], () => placeCards(cardId, places, said), cardId);
 }
 
 const inList = (card: CardItem) => () => {
@@ -508,26 +600,40 @@ function putOnWall(cardId: string, place: Place, said: string) {
   return placeCards(cardId, withPlace(columns, allCards(), cardId, place), () => said);
 }
 
-async function changeLayout(layout: 'columns' | 'wall') {
+/** A change of how the whole board is seen: one at a time */
+let changing = false;
+
+async function change(body: { layout: Layout } | { easyRead: boolean }, done: () => void) {
+  if (changing) return;
+  changing = true;
+  forgetFailure();
+  const end = working('Cambiando el tablero…');
   try {
     await moving;
-    await send('PATCH', boardPath(id), { layout });
+    await send('PATCH', boardPath(id), body);
     await refresh();
-    announcer.textContent = layout === 'wall' ? 'El tablero se ve como muro' : 'El tablero se ve en columnas';
+    done();
   } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
+    failed(messageOf(error), () => change(body, done));
+  } finally {
+    changing = false;
+    end();
   }
 }
 
-async function changeEasyRead(easyRead: boolean) {
-  try {
-    await send('PATCH', boardPath(id), { easyRead });
-    await refresh();
-    toast.show(easyRead ? 'Lectura fácil puesta: se ve en el enlace y al presentar' : 'Lectura fácil quitada', { variant: 'success' });
-  } catch (error) {
-    toast.show(messageOf(error), { variant: 'danger' });
-  }
-}
+/** How each layout is offered in the menu and said once it is chosen */
+const LAYOUTS: Record<Layout, { label: string; icon: string; said: string }> = {
+  columns: { label: 'Ver en columnas', icon: 'list', said: 'El tablero se ve en columnas' },
+  wall: { label: 'Ver como muro', icon: 'sliders', said: 'El tablero se ve como muro' },
+  timeline: { label: 'Ver como línea de tiempo', icon: 'clock', said: 'El tablero se ve como línea de tiempo' },
+};
+
+const changeLayout = (layout: Layout) => change({ layout }, () => (announcer.textContent = LAYOUTS[layout].said));
+
+const changeEasyRead = (easyRead: boolean) =>
+  change({ easyRead }, () =>
+    toast.show(easyRead ? 'Lectura fácil puesta: se ve en el enlace y al presentar' : 'Lectura fácil quitada', { variant: 'success' }),
+  );
 
 const contentUrl = (card: CardItem) => `/api${cardPath(id, card.id)}/content`;
 
@@ -579,10 +685,17 @@ function cardElement(card: CardItem, moves: Moves) {
     thumb.hidden = false;
     // Its address lasts a while: if it has expired, the card stays with its icon
     thumb.onerror = () => (thumb.hidden = true);
+    thumb.dataset.loading = '';
+    thumb.onload = () => delete thumb.dataset.loading;
     thumb.src = card.thumbnail;
   }
 
   if (card.pictogram) element.querySelector('.text')!.before(pictogramImage(pictogramUrl(card.pictogram)));
+  const tags = tagList(card);
+  if (tags) element.querySelector('.text')!.append(tags);
+  element.classList.toggle('is-out', !filter.fits(card));
+  // With cards out of sight, their order cannot be told: nothing is moved
+  const moving = filter.active() ? moves.items.map((item) => ({ ...item, disabled: true })) : moves.items;
 
   const path = cardPath(id, card.id);
   element.querySelector('.tools')!.append(
@@ -591,14 +704,17 @@ function cardElement(card: CardItem, moves: Moves) {
       `Opciones de «${name}»`,
       [
         ...(note
-          ? [{ value: 'edit', label: 'Editar nota' }]
+          ? [{ value: 'edit', label: 'Editar nota', icon: 'quote' }]
           : [
-              { value: 'rename', label: 'Cambiar nombre' },
-              { value: 'color', label: 'Color…' },
+              { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
+              { value: 'color', label: 'Color…', icon: 'circle-half' },
             ]),
-        { value: 'pictogram', label: 'Pictograma…' },
-        ...moves.items,
-        ...(card.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
+        { value: 'pictogram', label: 'Pictograma…', icon: 'star' },
+        { value: 'tags', label: 'Curso, área y apoyo…', icon: 'list' },
+        { separator: true },
+        // Without icons: dgonmej-ui has none for «up»
+        ...moving,
+        ...(card.webUrl ? [{ separator: true } as const, { value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
         { separator: true },
         { value: 'delete', label: 'Borrar', icon: 'trash', destructive: true },
       ],
@@ -607,6 +723,7 @@ function cardElement(card: CardItem, moves: Moves) {
         edit: () => editNote(card, path),
         color: () => chooseColor(card, path),
         pictogram: () => changePictogram(name, card.pictogram, path, card.id),
+        tags: () => editTags(card, path),
         ...moves.actions,
         open: () => window.open(card.webUrl, '_blank', 'noopener'),
         delete: () =>
@@ -649,11 +766,12 @@ function sectionElement(section: Section, s: number) {
     holder.className = 'column-options paper';
     holder.append(
       menu(
-        '#options-tpl',
+        '#section-menu-tpl',
         `Opciones de la sección «${title}»`,
         [
-          { value: 'rename', label: 'Cambiar nombre' },
-          { value: 'pictogram', label: 'Pictograma…' },
+          { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
+          { value: 'pictogram', label: 'Pictograma…', icon: 'star' },
+          { separator: true },
           { value: 'before', label: 'Mover antes', disabled: index === 0 },
           { value: 'after', label: 'Mover después', disabled: index === named.length - 1 },
           { separator: true },
@@ -676,7 +794,7 @@ function sectionElement(section: Section, s: number) {
   cards.className = 'cards';
   cards.append(...section.cards.map((card) => cardElement(card, columnMoves(card, section))));
   column.append(cards);
-  sortables.push(sortable(cards));
+  if (!filter.active()) sortables.push(sortable(cards));
 
   const add = menu('#add-tpl', `Añadir a «${title}»`, ADD_ITEMS, addActions(section.id));
   add.querySelector('button')!.setAttribute('aria-label', `Añadir a «${title}»`);
@@ -686,10 +804,10 @@ function sectionElement(section: Section, s: number) {
 }
 
 const ADD_ITEMS: MenuItem[] = [
-  { value: 'note', label: 'Escribir nota' },
-  { value: 'files', label: 'Subir archivos' },
-  { value: 'photo', label: 'Hacer foto' },
-  { value: 'audio', label: 'Grabar audio' },
+  { value: 'note', label: 'Escribir nota', icon: 'quote' },
+  { value: 'files', label: 'Subir archivos', icon: 'share' },
+  { value: 'photo', label: 'Hacer foto', icon: 'eye' },
+  { value: 'audio', label: 'Grabar audio', icon: 'mic' },
   { value: 'link', label: 'Pegar enlace', icon: 'link' },
 ];
 
@@ -755,7 +873,11 @@ function render() {
   for (const old of sortables) old.destroy();
   sortables = [];
   resized.disconnect();
+  filter.update(allCards());
+  columns.classList.toggle('is-filtered', filter.active());
+  const timeline = board.layout === 'timeline';
   columns.classList.toggle('is-wall', isWall());
+  columns.classList.toggle('is-timeline', timeline);
   if (isWall()) {
     const list = inReadingOrder(allCards());
     const elements = list.map((card) => cardElement(card, wallMoves(card, list)));
@@ -766,6 +888,7 @@ function render() {
   } else {
     columns.style.height = '';
     columns.replaceChildren(...board.sections.map(sectionElement));
+    if (timeline) numberSteps(columns);
   }
   const empty = isWall() ? allCards().length === 0 : board.sections.length === 0;
   status.hidden = !empty;
@@ -783,37 +906,55 @@ let drawMenus: (() => void) | undefined;
 
 /* ---------- Start ---------- */
 
+const loaded = pageLoading('Cargando el tablero…');
 try {
   showUser(await requireUser());
   if (!id) throw new ApiError('Falta el tablero que abrir.', 404);
   await refresh();
+  loaded();
   const options = find('#board-options');
   const addMenu = menu('#board-add-tpl', 'Añadir al tablero', [], { section: addSection, ...addActions(null) });
-  const optionsMenu = menu('#options-tpl', 'Opciones del tablero', [], {
+  const optionsMenu = menu('#board-menu-tpl','Opciones del tablero', [], {
     rename: () => rename('Cambiar nombre del tablero', boardPath(id), board.name),
+    details: editDetails,
     wall: () => changeLayout('wall'),
     columns: () => changeLayout('columns'),
+    timeline: () => changeLayout('timeline'),
     easy: () => changeEasyRead(true),
     normal: () => changeEasyRead(false),
     duplicate,
+    print: () => printBoard(id, board, () => toast.show('Alguna imagen no se ha podido cargar: se imprime sin ella.', { variant: 'danger' })),
     present: presentBoard,
     share: () => share(id),
     open: ()=> window.open(board.webUrl, '_blank', 'noopener'),
   });
+  const presentButton = find('#board-present');
+  presentButton.addEventListener('ui-click', presentBoard);
+  find('#board-share').addEventListener('ui-click', () => share(id));
   drawMenus = () => {
-    addMenu.items = [...(isWall() ? [] : [{ value: 'section', label: 'Nueva sección', icon: 'plus' }]), ...ADD_ITEMS];
+    addMenu.items = [...(isWall() ? [] : [{ value: 'section', label: 'Nueva sección', icon: 'plus' }, { separator: true } as const]), ...ADD_ITEMS];
+    const empty = allCards().length === 0;
+    // Grouped by what one is after: see, share, change
     optionsMenu.items = [
-      { value: 'present', label: 'Presentar', disabled: allCards().length === 0 },
+      { value: 'present', label: 'Presentar', icon: 'play', disabled: empty },
+      ...Object.entries(LAYOUTS)
+        .filter(([layout]) => layout !== (board.layout ?? 'columns'))
+        .map(([value, { label, icon }]) => ({ value, label, icon })),
+      board.easyRead ? { value: 'normal', label: 'Quitar lectura fácil', icon: 'eye-off' } : { value: 'easy', label: 'Poner lectura fácil', icon: 'eye' },
+      { separator: true },
       { value: 'share', label: 'Compartir…', icon: 'link' },
-      { value: 'rename', label: 'Cambiar nombre' },
-      { value: 'duplicate', label: 'Duplicar tablero' },
-      isWall()? { value: 'columns', label: 'Ver en columnas' } : { value: 'wall', label: 'Ver como muro' },
-      board.easyRead ? { value: 'normal', label: 'Quitar lectura fácil' } : { value: 'easy', label: 'Poner lectura fácil' },
+      { value: 'print', label: 'Imprimir o guardar en PDF', icon: 'list-ordered' },
       ...(board.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
+      { separator: true },
+      { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
+      { value: 'details', label: 'Portada, materia y curso…', icon: 'star' },
+      { value: 'duplicate', label: 'Duplicar tablero', icon: 'plus' },
     ];
+    presentButton.toggleAttribute('disabled', empty);
   };
   drawMenus();
-  options.append(addMenu, optionsMenu);
+  options.prepend(addMenu);
+  options.append(optionsMenu);
   labelTrigger(options, 'Opciones del tablero');
   options.hidden = false;
   dragOnWall(columns, (cardId, place) => {
@@ -829,11 +970,14 @@ try {
   setInterval(catchUp, CATCH_UP_MS);
   // Back from OneDrive, or from another tab: at once
   document.addEventListener('visibilitychange', catchUp);
+  printable(id, () => board);
   // A file dropped outside a column would replace the page
   for (const type of ['dragover', 'drop']) addEventListener(type, (event) => event.preventDefault());
 } catch (error) {
+  loaded();
   nameEl.textContent = 'No se ha podido abrir';
   status.textContent = messageOf(error);
+  if (canRetry(error)) status.append(' ', retryButton(() => location.reload()));
   status.hidden = false;
   status.classList.add('is-error');
 }

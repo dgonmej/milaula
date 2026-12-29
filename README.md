@@ -25,7 +25,11 @@ Las tarjetas y las secciones pueden llevar un pictograma de [ARASAAC](https://ar
 
 El enlace se crea, se copia, se cambia y se anula desde las opciones del tablero («Compartir…»), con un QR dibujado en el navegador. «Presentar» (en el tablero y en el enlace) enseña las tarjetas una a una a pantalla completa: flechas, botones o deslizando el dedo.
 
-Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Las direcciones de OneDrive están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.
+Un tablero se ve en columnas, como muro o como línea de tiempo (opciones del tablero). La línea de tiempo numera las tarjetas en el orden de las columnas, con cada sección como etapa, y se reordena igual que ellas (`src/lib/timeline.ts`).
+
+«Imprimir o guardar en PDF» (opciones del tablero) abre el diálogo de imprimir del navegador con una hoja A4 hecha aparte (`src/lib/print.ts`): secciones y tarjetas en el orden de las columnas, también en un muro, con las fotos y los pictogramas.
+
+Los archivos van del navegador a OneDrive directamente, en trozos (`src/lib/upload.ts`). Los PDF, imágenes, vídeos y audios se ven en la propia página (`src/lib/viewer.ts`); los PDF, con pdf.js, que solo se descarga al abrir uno. Word, PowerPoint y Excel se ven con el visor de Microsoft, incrustado: la API da un pase de 10 minutos para ese archivo y no se carga nada de Microsoft hasta abrir la tarjeta. Las direcciones de OneDrive y del visor están permitidas en `deploy/security-milaula.conf`: si cambia, hay que copiarlo al servidor antes de publicar la web.
 
 ## Comprobar
 

@@ -72,6 +72,62 @@
   }
 }
 
+/* The timeline: one stage under another, straight, with the number of each card on a line at their side */
+.columns.is-timeline {
+  --step-size: 2.25rem;
+  --step-gutter: 2.75rem;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  max-width: calc(44rem + var(--step-gutter));
+  margin-inline: auto;
+  padding-inline-start: var(--step-gutter);
+}
+.columns.is-timeline::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--step-size) / 2 - 2px);
+  width: 4px;
+  background: var(--ml-accent);
+  border-radius: var(--ui-radius-pill);
+}
+.columns.is-timeline .card,
+.columns.is-timeline .label {
+  transform: none;
+}
+.columns.is-timeline .step {
+  position: absolute;
+  top: var(--ui-space-4);
+  left: calc(var(--step-gutter) * -1);
+  display: grid;
+  place-items: center;
+  width: var(--step-size);
+  height: var(--step-size);
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--ml-accent);
+  border-radius: 50%;
+}
+@media (min-width: 48rem) {
+  .columns.is-timeline {
+    --step-size: 3rem;
+    --step-gutter: 4.5rem;
+  }
+}
+/* Little width is left: the title goes below the icon and the tools */
+@media (max-width: 30rem) {
+  .columns.is-timeline .card .tools {
+    flex-direction: row;
+    margin-block: calc(var(--ui-space-3) * -1) 0;
+    margin-inline-start: auto;
+  }
+  .columns.is-timeline .card .text {
+    flex-basis: 100%;
+    order: 1;
+  }
+}
+
 /* Pictograms (ML-06), always on white, as they were drawn for */
 .pictogram {
   display: block;
@@ -153,4 +209,93 @@
   .columns.is-easy .card:has(.pictogram) .text {
     flex-basis: 100%;
   }
+}
+
+/* School year, subject and support level of a card, and the filter by them (ML-18) */
+.card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1);
+  margin: var(--ui-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--ui-font-size-footnote);
+}
+.card-tags li {
+  padding: 0 var(--ui-space-2);
+  background: var(--ml-paper);
+  border: 1px solid var(--ml-frame);
+  border-radius: var(--ui-radius-md);
+  overflow-wrap: anywhere;
+}
+.card-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-8);
+}
+.card-filter[hidden],
+.filter-notice[hidden] {
+  display: none;
+}
+.card-filter details {
+  max-width: 100%;
+  padding: 0 var(--ui-space-5);
+}
+.card-filter summary {
+  min-height: 48px;
+  align-content: center;
+  font-weight: 600;
+  color: var(--ml-accent-ink);
+  cursor: pointer;
+}
+.filter-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-4) var(--ui-space-6);
+  padding-bottom: var(--ui-space-4);
+}
+.filter-groups fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.filter-groups legend {
+  padding: 0;
+  font-weight: 600;
+}
+.filter-groups label {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+}
+.filter-groups input {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--ml-accent);
+}
+.filter-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2) var(--ui-space-4);
+  margin: 0;
+  padding: var(--ui-space-2) var(--ui-space-5);
+}
+/* Cards out of the filter. On the wall of a wide screen they keep their room, so that the rest stay where they were */
+.columns .card.is-out {
+  display: none;
+}
+@media (min-width: 48rem) {
+  .columns.is-wall > .card.is-out {
+    display: flex;
+    visibility: hidden;
+  }
+}
+.columns.is-filtered .card .handle {
+  display: none;
 }

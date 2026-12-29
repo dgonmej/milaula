@@ -8,8 +8,8 @@ import workerUrl from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
-/** Returns a function that frees everything */
-export async function showPdf(url: string, container: HTMLElement, signal: AbortSignal) {
+/** Returns a function that frees everything; seen() once the first page is drawn */
+export async function showPdf(url: string, container: HTMLElement, signal: AbortSignal, seen: () => void) {
   // Downloaded in one go: the address redirects to OneDrive, and pieces would ask the API for it every time
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`PDF: ${res.status}`);
@@ -44,6 +44,8 @@ export async function showPdf(url: string, container: HTMLElement, signal: Abort
     const drawing = page.render({ canvas, viewport });
     drawings.set(canvas, drawing);
     await drawing.promise;
+    canvas.dataset.ready = 'yes';
+    if (!signal.aborted) seen();
   };
   const busy = new Set<HTMLCanvasElement>();
   /** Leaves the canvas as it should be, drawn or empty, one step after another */
@@ -54,11 +56,17 @@ export async function showPdf(url: string, container: HTMLElement, signal: Abort
       if (inView.has(canvas)) {
         canvas.dataset.drawn = 'yes';
         // Cancelled on leaving the view, or a damaged page: that one stays white and the rest go on
-        await draw(canvas).catch(() => {});
+        await draw(canvas).catch((error) => {
+          if (error?.name === 'RenderingCancelledException' || signal.aborted) return;
+          // A damaged page is not waited for
+          canvas.dataset.ready = 'yes';
+          seen();
+        });
         drawings.delete(canvas);
       } else {
         // Far away: its memory is given back (it keeps its place)
         delete canvas.dataset.drawn;
+        delete canvas.dataset.ready;
         canvas.width = canvas.height = 0;
       }
     }

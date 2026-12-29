@@ -1,5 +1,6 @@
 /*
  * Milaula theme on top of the dgonmej-ui tokens (ML-09): a classroom cork board with paper, push pins and tape.
+ * The cork is pastel pink and the accent a dark raspberry (ML-28).
  * Schoolbell (school handwriting) for titles, Lexend (made for easy reading) for everything else.
  * Light only for now (decided on 2026-12-21): the paper and the cork are the look. Base.astro sets data-theme="light",
  * which keeps the dark tokens of dgonmej-ui out.
@@ -7,11 +8,17 @@
  */
 
 :root {
-  /* Palette: crayons and markers on cork */
-  --ml-cork: #c8925a;
-  --ml-cork-dot-dark: rgb(90 50 15 / 0.28);
-  --ml-cork-dot-light: rgb(255 235 200 / 0.22);
-  --ml-frame: #8b5a2b;
+  /* Palette: crayons and markers on pink cork */
+  --ml-cork: #fadfe9;
+  --ml-cork-dot-dark: rgb(214 110 155 / 0.2);
+  --ml-cork-dot-light: rgb(255 255 255 / 0.5);
+  --ml-frame: #ee9dbd;
+  /* Buttons, links and focus */
+  --ml-accent: #b4246a;
+  --ml-accent-ink: #8f1a53;
+  --ml-accent-tint: #ffe1ef;
+  --ml-backdrop: rgb(74 24 50 / 0.55);
+  --ml-radius-paper: var(--ui-radius-md);
   --ml-paper: #fffdf6;
   --ml-ink: #2b2118;
   --ml-ink-soft: #5c4a3a;
@@ -38,8 +45,8 @@
   --ml-tape-blue: rgb(47 111 219 / 0.5);
   --ml-tape-yellow: rgb(245 183 0 / 0.6);
   /* Paper resting on the cork: a short contact shadow and a long soft one */
-  --ml-shadow-paper: 0 1px 0 rgb(0 0 0 / 0.08), 0 10px 18px rgb(60 30 0 / 0.28);
-  --ml-shadow-label: 0 6px 12px rgb(60 30 0 / 0.25);
+  --ml-shadow-paper: 0 1px 2px rgb(140 40 90 / 0.1), 0 8px 18px rgb(150 50 100 / 0.16);
+  --ml-shadow-label: 0 4px 12px rgb(150 50 100 / 0.16);
 
   --ml-font-hand: 'Schoolbell', 'Comic Sans MS', 'Chalkboard SE', cursive;
   --ml-font-text: 'Lexend Variable', 'Lexend', system-ui, sans-serif;
@@ -52,16 +59,16 @@
   --ui-color-surface: var(--ml-paper);
   --ui-color-text: var(--ml-ink);
   --ui-color-text-muted: var(--ml-ink-soft);
-  --ui-color-separator: #e8dcc8;
+  --ui-color-separator: #f4d9e4;
   --ui-color-border: var(--ml-ink);
-  --ui-color-primary: var(--ml-blue);
-  --ui-color-primary-hover: var(--ml-blue-ink);
-  --ui-color-primary-text: var(--ml-blue-ink);
-  --ui-color-primary-tint: var(--ml-note-blue);
+  --ui-color-primary: var(--ml-accent);
+  --ui-color-primary-hover: var(--ml-accent-ink);
+  --ui-color-primary-text: var(--ml-accent-ink);
+  --ui-color-primary-tint: var(--ml-accent-tint);
   --ui-color-primary-glow: transparent;
   --ui-color-primary-contrast: #ffffff;
-  --ui-color-focus: var(--ml-blue-ink);
-  --ui-gradient-primary: var(--ml-blue);
+  --ui-color-focus: var(--ml-accent-ink);
+  --ui-gradient-primary: var(--ml-accent);
   --ui-gradient-ambient: none;
   --ui-gradient-sheen: none;
   --ui-shadow-sm: var(--ml-shadow-label);
@@ -115,7 +122,7 @@ h3 {
 }
 
 a {
-  color: var(--ml-blue-ink);
+  color: var(--ml-accent-ink);
   text-underline-offset: 0.18em;
 }
 
@@ -124,10 +131,25 @@ a {
   outline-offset: 3px;
 }
 
+/* A menu never taller than the screen: with little height (a phone held sideways) it scrolls inside */
+dgonmej-ui-menu::part(menu) {
+  box-sizing: border-box;
+  max-height: calc(100dvh - var(--ui-space-4));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+/* Where it fits on neither side of its button, dgonmej-ui 0.1.19 leaves it partly outside: it goes to the top */
+@media (max-height: 30rem) {
+  dgonmej-ui-menu::part(menu) {
+    top: var(--ui-space-2) !important;
+  }
+}
+
 /* A sheet of paper on the cork */
 .paper {
   position: relative;
   background: var(--ml-paper);
+  border-radius: var(--ml-radius-paper);
   box-shadow: var(--ml-shadow-paper);
 }
 
@@ -140,6 +162,65 @@ a {
 .dialog-fields {
   display: grid;
   gap: var(--ui-space-4);
+}
+
+/* Cover of a board (ML-31, lib/cover.ts) */
+.cover-fields {
+  display: grid;
+  gap: var(--ui-space-4);
+}
+.cover-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cover-colors legend {
+  margin-bottom: var(--ui-space-2);
+  padding: 0;
+  font-size: var(--ui-font-size-subhead);
+}
+.cover-colors label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+.cover-colors input {
+  accent-color: var(--ml-accent);
+}
+.cover-colors .swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--ml-ink-soft);
+  border-radius: 50%;
+}
+.cover-pictogram {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+.cover-pictogram .pictogram {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.cover-pictogram span:empty {
+  display: none;
+}
+.cover-pictogram p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--ui-font-size-footnote);
+  color: var(--ml-ink-soft);
+}
+.cover-pictogram p[hidden] {
+  display: none;
 }
 
 /* On phones the buttons fill their row, instead of leaving uneven gaps */
@@ -156,11 +237,139 @@ a {
   background: var(--ml-note-pink);
 }
 
+/* ---------- Waiting (ML-29, lib/loading.ts) ---------- */
+
+/* Only for screen readers */
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@keyframes ml-appear {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes ml-grow {
+  to {
+    width: 1.25em;
+    margin-inline-end: 0.5em;
+    visibility: visible;
+  }
+}
+@keyframes ml-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes ml-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.later {
+  visibility: hidden;
+  animation: ml-appear 0s 0.3s forwards;
+}
+
+/* It takes no room nor is seen until the wait is not short */
+.spinner {
+  display: inline-block;
+  flex: none;
+  width: 0;
+  aspect-ratio: 1;
+  vertical-align: middle;
+  visibility: hidden;
+  border: 0.2em solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  box-sizing: border-box;
+  animation:
+    ml-grow 0s 0.3s forwards,
+    ml-spin 0.8s linear infinite;
+}
+/* In the middle of what is being loaded */
+.spinner.is-large {
+  font-size: 2.5rem;
+  width: 1.25em;
+  margin: auto;
+  color: var(--ml-accent);
+  animation:
+    ml-appear 0s 0.3s forwards,
+    ml-spin 0.8s linear infinite;
+}
+
+/* Repeated, to weigh more than the background each component gives them */
+.shimmer,
+img[data-loading][data-loading],
+canvas:not([data-ready]):not([data-ready]):not([data-ready]) {
+  background: linear-gradient(100deg, var(--ui-color-separator) 40%, var(--ml-paper) 50%, var(--ui-color-separator) 60%) 0 0 / 200% 100%;
+  animation: ml-shimmer 1.4s linear infinite;
+}
+
+.retry {
+  min-height: 44px;
+  padding: 0 var(--ui-space-4);
+  font: inherit;
+  font-weight: 600;
+  color: var(--ml-accent-ink);
+  background: var(--ml-paper);
+  border: 2px solid currentColor;
+  border-radius: var(--ui-radius-pill);
+  cursor: pointer;
+}
+
+.notice {
+  position: fixed;
+  z-index: 20;
+  inset: var(--ui-space-3) var(--ui-space-3) auto;
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+}
+.notice.is-failed {
+  inset-block: auto var(--ui-space-3);
+}
+.notice p {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  max-width: 36rem;
+  margin: 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  pointer-events: auto;
+}
+.notice.is-failed p {
+  color: var(--ml-red-ink);
+  background: var(--ml-note-pink);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+  }
+  /* Still, not flickering: only its wait to appear is kept */
+  .spinner {
+    animation: ml-grow 0s 0.3s forwards !important;
+  }
+  .spinner.is-large {
+    animation: ml-appear 0s 0.3s forwards !important;
+  }
+  .shimmer,
+  img[data-loading],
+  canvas:not([data-ready]) {
+    animation: none !important;
   }
 }

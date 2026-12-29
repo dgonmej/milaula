@@ -1,5 +1,6 @@
 /* Small dialogs made on the fly with dgonmej-ui: ask for one or two texts, choose something, or confirm it. */
 import { messageOf } from './api.ts';
+import { busy, waiting } from './loading.ts';
 
 type Field = {
   name: string;
@@ -22,6 +23,8 @@ interface Options {
   heading: string;
   description?: string;
   fields?: Field[];
+  /** Anything else to choose, below the fields */
+  extra?: HTMLElement;
   /** Text of the button that does it, with a verb */
   action: string;
   danger?: boolean;
@@ -30,7 +33,7 @@ interface Options {
 }
 
 /** Resolves when the dialog closes: true if it was done, even if it was closed while saving; false if not */
-export function ask({ heading, description, fields = [], action, danger = false, run }: Options) {
+export function ask({ heading, description, fields = [], extra, action, danger = false, run }: Options) {
   return new Promise<boolean>((resolve) => {
     const dialog = document.createElement('dgonmej-ui-dialog') as Dialog;
     dialog.setAttribute('heading', heading);
@@ -51,7 +54,7 @@ export function ask({ heading, description, fields = [], action, danger = false,
     problem.className = 'dialog-error';
     problem.setAttribute('role', 'alert');
     problem.hidden = true;
-    body.append(...inputs, problem);
+    body.append(...inputs, ...(extra ? [extra] : []), problem);
 
     const button = (text: string, variant: string) => {
       const element = document.createElement('dgonmej-ui-button') as Button;
@@ -66,10 +69,10 @@ export function ask({ heading, description, fields = [], action, danger = false,
     dialog.append(body, cancel, accept);
 
     let done = false;
-    let busy = false;
+    let sending = false;
     let saving: Promise<void> = Promise.resolve();
     const submit = async () => {
-      if (busy || done) return;
+      if (sending || done) return;
       const values = Object.fromEntries(inputs.map((input, i) => [fields[i]!.name, input.value.trim()]));
       const empty = inputs.find((input) => !input.value.trim());
       if (empty) {
@@ -77,8 +80,19 @@ export function ask({ heading, description, fields = [], action, danger = false,
         empty.focus();
         return;
       }
-      busy = accept.disabled = true;
+      sending = true;
       problem.hidden = true;
+      const release = busy(accept);
+      let wait: HTMLElement | undefined;
+      const end = waiting('Un momento…', (message) => {
+        if (!wait) {
+          wait = document.createElement('p');
+          wait.className = 'dialog-wait';
+          wait.setAttribute('role', 'status');
+          body.append(wait);
+        }
+        wait.textContent = message;
+      });
       try {
         const request = run(values).then(() => {
           done = true;
@@ -90,13 +104,16 @@ export function ask({ heading, description, fields = [], action, danger = false,
         problem.textContent = messageOf(error);
         problem.hidden = false;
       } finally {
-        busy = accept.disabled = false;
+        end();
+        wait?.remove();
+        release();
+        sending = false;
       }
     };
     accept.addEventListener('ui-click', submit);
     body.addEventListener('keydown', (event) => {
-      // On a list, Enter may open it; in a box of several lines, it starts another one
-      if (event.key !== 'Enter' || event.isComposing || (event.target as Element).matches('dgonmej-ui-select, dgonmej-ui-textarea')) return;
+      // On a list, Enter may open it; in a box of several lines, it starts another one; on a button, it presses it
+      if (event.key !== 'Enter' || event.isComposing || (event.target as Element).matches('dgonmej-ui-select, dgonmej-ui-textarea, button')) return;
       event.preventDefault();
       submit();
     });

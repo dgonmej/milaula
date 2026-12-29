@@ -1,7 +1,7 @@
 /* What a file is, for its card and its viewer. */
 import type { CardItem } from './api.ts';
 
-export type Viewer = 'pdf' | 'image' | 'video' | 'audio';
+export type Viewer = 'pdf' | 'image' | 'video' | 'audio' | 'office';
 type Description = { kind: string; what: string; viewer?: Viewer };
 
 const extension = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
@@ -16,9 +16,11 @@ export function describe(card: Pick<CardItem, 'name' | 'mimeType'>): Description
   if (mime.startsWith('video/')) return { kind: 'video', what: 'Vídeo', viewer: 'video' };
   if (mime.startsWith('audio/')) return { kind: 'music', what: 'Audio', viewer: 'audio' };
   if (ext === 'url' || ext === 'webloc') return { kind: 'link', what: 'Enlace' };
-  if (['ppt', 'pptx', 'odp', 'key'].includes(ext)) return { kind: 'cards', what: 'Presentación' };
-  if (['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages'].includes(ext)) return { kind: 'sheet', what: 'Documento' };
-  if (['xls', 'xlsx', 'ods', 'csv', 'numbers'].includes(ext)) return { kind: 'sheet', what: 'Hoja de cálculo' };
+  // Those of Office are seen with Microsoft's viewer (ML-30)
+  const viewer = ['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx'].includes(ext) ? ('office' as const) : undefined;
+  if (['ppt', 'pptx', 'odp', 'key'].includes(ext)) return { kind: 'cards', what: 'Presentación', viewer };
+  if (['doc', 'docx', 'odt', 'rtf', 'txt', 'md', 'pages'].includes(ext)) return { kind: 'sheet', what: 'Documento', viewer };
+  if (['xls', 'xlsx', 'ods', 'csv', 'numbers'].includes(ext)) return { kind: 'sheet', what: 'Hoja de cálculo', viewer };
   if (['html', 'htm', 'sb3'].includes(ext)) return { kind: 'game', what: 'Actividad' };
   return { kind: 'file', what: ext ? `Archivo .${ext}` : 'Archivo' };
 }

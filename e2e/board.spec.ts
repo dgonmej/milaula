@@ -208,6 +208,40 @@ const choose = async (page: Page, trigger: string, item: string) => {
   await page.getByRole('menuitem', { name: item }).click();
 };
 
+test('presenting and sharing are in sight on wide screens, and the menus go in groups', async ({ page }) => {
+  await fakeApi(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Compartir', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Opciones del tablero', exact: true }).click();
+  await expect(page.getByRole('menu', { name: 'Opciones del tablero' }).getByRole('separator')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Opciones de «El erizo»' }).click();
+  // Deleting goes last
+  await expect(page.getByRole('menu', { name: 'Opciones de «El erizo»' }).getByRole('menuitem').last()).toHaveText('Borrar');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 375, height: 700 });
+  await expect(page.getByRole('button', { name: 'Presentar', exact: true })).toBeHidden();
+  await expect(page.locator('footer .paper')).toHaveCount(1);
+});
+
+test('with little height, every option of a menu can be reached', async ({ page }) => {
+  await fakeApi(page);
+  await page.setViewportSize({ width: 660, height: 330 });
+  await openBoard(page);
+  await page.getByRole('button', { name: 'Opciones de «El erizo»' }).click();
+  const menu = page.getByRole('menu', { name: 'Opciones de «El erizo»' });
+  for (const item of [menu.getByRole('menuitem').first(), menu.getByRole('menuitem').last()]) {
+    await item.scrollIntoViewIfNeeded();
+    await expect(item).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Home');
+  await page.keyboard.press('End');
+  await expect(menu.getByRole('menuitem', { name: 'Borrar' })).toBeInViewport({ ratio: 1 });
+});
+
 test('a board is duplicated while it stays usable, and the copy is offered when ready', async ({ page }) => {
   await fakeApi(page);
   let asked = 0;
@@ -234,7 +268,8 @@ test('a copy that fails says so', async ({ page }) => {
   await openBoard(page);
   await choose(page, 'Opciones del tablero', 'Duplicar tablero');
   await page.getByRole('button', { name: 'Duplicar', exact: true }).click();
-  await expect(page.locator('#copy-notice')).toHaveText('No se ha podido duplicar el tablero.', { timeout: 10_000 });
+  await expect(page.locator('#copy-notice')).toContainText('No se ha podido duplicar el tablero.', { timeout: 10_000 });
+  await expect(page.locator('#copy-notice').getByRole('button', { name: 'Reintentar' })).toBeVisible();
 });
 
 test('a board is created from the list, and a repeated name is explained without losing it',async ({ page }) => {

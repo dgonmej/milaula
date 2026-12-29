@@ -48,7 +48,7 @@ test('the link shows the board only to look, unlisted, asking only for what it s
   await expect(page.locator('meta[name="referrer"]')).toHaveAttribute('content', 'no-referrer');
   await expect(page.getByRole('button', { name: /Opciones|Añadir/ })).toHaveCount(0);
   await expect(page.locator('.handle')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Plan' })).toHaveAttribute('href', `/api/shared/${TOKEN}/cards/f3/content`);
+  await expect(page.getByRole('button', { name: 'Plan', exact: true })).toBeVisible();
   await expect(page.locator('.card .thumb:visible')).toHaveAttribute('src', `/api/shared/${TOKEN}/cards/f1/thumbnail`);
 
   await page.getByRole('button', { name: 'La ardilla', exact: true }).click();

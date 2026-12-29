@@ -24,6 +24,7 @@ import Pin from '../components/Pin.astro';
         <input id="password" name="password" type="password" autocomplete="current-password" required />
       </div>
       <p id="error" class="error" role="alert" hidden></p>
+      <p id="wait" class="wait" role="status"></p>
       <button id="submit" type="submit" class="submit" disabled>Entrar</button>
     </form>
   </section>
@@ -31,10 +32,12 @@ import Pin from '../components/Pin.astro';
 
 <script>
   import { api, ApiError, safeReturn } from '../lib/api.ts';
+  import { SLOW, SLOW_MS, spinner } from '../lib/loading.ts';
 
   const form = document.querySelector<HTMLFormElement>('#form')!;
   const error = document.querySelector<HTMLParagraphElement>('#error')!;
   const submit = document.querySelector<HTMLButtonElement>('#submit')!;
+  const wait = document.querySelector<HTMLParagraphElement>('#wait')!;
   const back = safeReturn(new URLSearchParams(location.search).get('volver'));
 
   // Enabled only once the sign-in is handled here
@@ -55,11 +58,14 @@ import Pin from '../components/Pin.astro';
     if (!email || !password) return show('Escribe tu correo y tu contraseña.');
     error.hidden = true;
     submit.disabled = true;
-    submit.textContent = 'Entrando…';
+    submit.replaceChildren(spinner(), 'Entrando…');
+    const slow = setTimeout(() => (wait.textContent = SLOW), SLOW_MS);
     try {
       await api('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
       location.assign(back);
     } catch (e) {
+      clearTimeout(slow);
+      wait.textContent = '';
       show(e instanceof ApiError ? e.message : 'Algo ha fallado. Inténtalo de nuevo.');
       submit.disabled = false;
       submit.textContent = 'Entrar';
@@ -114,13 +120,20 @@ import Pin from '../components/Pin.astro';
     color: var(--ml-red-ink);
     font-size: var(--ui-font-size-subhead);
   }
+  .wait {
+    margin: 0;
+    font-size: var(--ui-font-size-subhead);
+  }
+  .wait:empty {
+    position: absolute;
+  }
   .submit {
     min-height: var(--ui-control-height);
     margin-top: var(--ui-space-2);
     font: inherit;
     font-weight: 600;
     color: var(--ui-color-primary-contrast);
-    background: var(--ml-blue-ink);
+    background: var(--ml-accent-ink);
     border: 0;
     border-radius: var(--ui-radius-pill);
     cursor: pointer;

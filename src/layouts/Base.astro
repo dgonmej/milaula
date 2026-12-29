@@ -51,7 +51,11 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
       <slot />
     </main>
     <footer class="foot">
-      <p class="paper">Milaula es un proyecto de <a href="https://dgonmej.com">Diego González</a> para el aula.</p>
+      <div class="paper">
+        {/* The attribution of the pictograms, on the pages that can show one */}
+        <slot name="credits" />
+        <p>Milaula es un proyecto de <a href="https://dgonmej.com">Diego González</a> para el aula.</p>
+      </div>
     </footer>
     <script>
       import 'dgonmej-ui';
@@ -92,12 +96,17 @@ const canonical = new URL(Astro.url.pathname, site.url).href;
     justify-content: center;
     padding: 0 var(--ui-space-4) var(--ui-space-8);
   }
-  .foot p {
-    margin: 0;
-    padding: var(--ui-space-3) var(--ui-space-5);
+  .foot div {
+    display: grid;
+    gap: var(--ui-space-3);
+    max-width: 48rem;
+    padding: var(--ui-space-4) var(--ui-space-5);
     font-size: var(--ui-font-size-footnote);
     color: var(--ml-ink-soft);
-    transform: rotate(-0.6deg);
+    text-align: center;
+  }
+  .foot p {
+    margin: 0;
   }
   @media (min-width: 48rem) {
     .top {

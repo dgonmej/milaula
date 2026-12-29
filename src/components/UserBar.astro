@@ -9,7 +9,12 @@
 
 <script>
   import { signOut } from '../lib/api.ts';
-  document.querySelector('[data-sign-out]')?.addEventListener('click', () => signOut());
+  import { busy } from '../lib/loading.ts';
+  const button = document.querySelector<HTMLElement>('[data-sign-out]');
+  button?.addEventListener('click', () => {
+    busy(button);
+    signOut();
+  });
 </script>
 
 <style>
@@ -30,7 +35,7 @@
     padding: 0 var(--ui-space-4);
     font: inherit;
     font-weight: 600;
-    color: var(--ml-blue-ink);
+    color: var(--ml-accent-ink);
     background: transparent;
     border: 2px solid currentColor;
     border-radius: var(--ui-radius-pill);

@@ -35,13 +35,20 @@ export function view(card: CardItem, viewer: Viewer, url: string) {
 
   element('-title').textContent = baseName(card.name);
   open.hidden = !card.webUrl;
+  open.textContent = 'Abrir en OneDrive';
   if (card.webUrl) open.href = card.webUrl;
   dialog.showModal();
   // The arrows scroll the pages from the start
   content.focus();
   const closed = new Promise<void>((resolve) => dialog.addEventListener('close', () => resolve(), { once: true }));
-  clean = showFile(content, card, viewer, url, say, () =>
-    say(card.webUrl ? 'No se puede ver aquí. Prueba a abrirlo en OneDrive.' : 'No se puede ver aquí.'),
-  );
+  clean = showFile(content, card, viewer, url, say, (reason) => {
+    const message = reason ?? 'No se puede ver aquí.';
+    say(card.webUrl ? `${message} Prueba a abrirlo en OneDrive.` : message);
+    // With the secret link there is no OneDrive to go to: the file can still be taken home
+    if (viewer !== 'office' || card.webUrl) return;
+    open.textContent = 'Descargar el archivo';
+    open.href = url;
+    open.hidden = false;
+  });
   return closed;
 }

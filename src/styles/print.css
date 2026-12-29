@@ -1,0 +1,142 @@
+/*
+ * The board on paper (ML-19, lib/print.ts): A4, without cork nor buttons, with big and clear letters. Two cards side by
+ * side, as inline blocks: browsers break pages between lines of them much better than inside a grid.
+ */
+#print-sheet {
+  display: none;
+}
+
+@page {
+  size: A4;
+  margin: 14mm;
+}
+
+@media print {
+  body.can-print {
+    min-height: 0;
+    background: none;
+  }
+  body.can-print > :not(#print-sheet) {
+    display: none !important;
+  }
+  #print-sheet {
+    display: block;
+    font-size: 13pt;
+    line-height: 1.45;
+    color: var(--ml-ink);
+    overflow-wrap: anywhere;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  #print-sheet h1 {
+    margin-bottom: var(--ui-space-4);
+    font-size: 28pt;
+  }
+  #print-sheet section {
+    margin-bottom: var(--ui-space-4);
+  }
+  #print-sheet h2 {
+    display: flex;
+    align-items: center;
+    gap: var(--ui-space-3);
+    margin-bottom: var(--ui-space-3);
+    padding-bottom: var(--ui-space-1);
+    font-size: 21pt;
+    border-bottom: 2px solid var(--ml-frame);
+  }
+  .print-start {
+    break-inside: avoid;
+  }
+  .print-card {
+    display: inline-block;
+    width: 48.4%;
+    margin: 0 3% var(--ui-space-3) 0;
+    padding: var(--ui-space-3);
+    vertical-align: top;
+    border: 1px solid var(--ml-ink-soft);
+    border-radius: var(--ui-radius-md);
+    break-inside: avoid;
+  }
+  /* Every second card ends its row */
+  .print-start > .print-card:nth-of-type(2),
+  #print-sheet section > .print-card:nth-of-type(even) {
+    margin-right: 0;
+  }
+  /* The steps of a timeline, one under another with the line at their side */
+  #print-sheet.is-timeline .print-card {
+    display: block;
+    width: auto;
+    margin-right: 0;
+    border-left: 5px solid var(--ml-accent);
+  }
+  .print-card .print-step {
+    margin: 0 0 var(--ui-space-1);
+    font-weight: 700;
+    color: var(--ml-accent-ink);
+  }
+  .print-card[data-color='yellow'] {
+    background: var(--ml-note-yellow);
+  }
+  .print-card[data-color='blue'] {
+    background: var(--ml-note-blue);
+  }
+  .print-card[data-color='green'] {
+    background: var(--ml-note-green);
+  }
+  .print-card[data-color='pink'] {
+    background: var(--ml-note-pink);
+  }
+  .print-card[data-color='purple'] {
+    background: var(--ml-note-purple);
+  }
+  .print-card h3 {
+    font-size: 14pt;
+    line-height: 1.3;
+  }
+  .print-card p {
+    margin: var(--ui-space-1) 0 0;
+  }
+  .print-detail {
+    font-size: 11pt;
+    color: var(--ml-ink-soft);
+  }
+  .print-note {
+    white-space: pre-wrap;
+  }
+  .print-photo {
+    display: block;
+    width: 100%;
+    max-height: 80mm;
+    margin-bottom: var(--ui-space-2);
+    object-fit: contain;
+  }
+  .print-card .pictogram {
+    width: 30mm;
+    margin-bottom: var(--ui-space-2);
+  }
+  #print-sheet h2 .pictogram {
+    width: 16mm;
+  }
+  /* The images that have not arrived take no room */
+  #print-sheet img[hidden] {
+    display: none !important;
+  }
+  .print-icon {
+    display: block;
+    margin-bottom: var(--ui-space-1);
+    color: var(--ml-accent-ink);
+  }
+  /* A picture says more than the icon of its kind */
+  .print-card:is(.has-photo, .has-pictogram) .print-icon {
+    display: none;
+  }
+  #print-sheet .print-credits {
+    margin-top: var(--ui-space-4);
+    padding-top: var(--ui-space-2);
+    font-size: 9pt;
+    color: var(--ml-ink-soft);
+    border-top: 1px solid var(--ml-ink-soft);
+    border-bottom: 0;
+    break-inside: avoid;
+  }
+}
