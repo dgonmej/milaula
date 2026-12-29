@@ -24,7 +24,7 @@ import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { coverForm } from '../lib/cover.ts';
 import { ask } from '../lib/dialogs.ts';
 import { isYouTubePage } from '../lib/embeds.ts';
-import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { baseName, breakable, describe, site, size, webAddress } from '../lib/files.ts';
 import { canRetry, failed, forgetFailure, pageLoading, retryButton, SLOW, SLOW_MS, spinner, working } from '../lib/loading.ts';
 import { choosePictogram, pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
@@ -691,7 +691,9 @@ function cardElement(card: CardItem, moves: Moves) {
     link.textContent = name;
     link.href = target;
   } else link.replaceWith(name);
-  element.querySelector('p')!.textContent = note ? card.text! : page ? (viewer ? what : `Enlace a ${site(page)}`) : `${what}, ${size(card.size)}`;
+  const detail = element.querySelector('p')!;
+  if (!note && page && !viewer) detail.append('Enlace a ', breakable(site(page)));
+  else detail.textContent = note ? card.text! : page ? what : `${what}, ${size(card.size)}`;
 
   const thumb = element.querySelector<HTMLImageElement>('.thumb')!;
   if (card.thumbnail) {

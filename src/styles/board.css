@@ -24,6 +24,10 @@
   flex: 0 0 min(22rem, 84vw);
   min-width: 0;
 }
+/* On a wide screen, the whole width: centred, there would be a gap before the first column (ML-37) */
+main:has(> .columns:not(.is-wall, .is-timeline, .is-easy)) {
+  max-width: none;
+}
 /* Where the scroll bar takes room, 100vw is a little more than the page */
 body {
   overflow-x: clip;
@@ -65,6 +69,11 @@ body {
 .columns .column-head .label {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+/* As a block, a short address goes whole to the next line */
+.columns .address {
+  display: inline-block;
+  max-width: 100%;
 }
 /* The wall: on narrow screens a list; on the rest, each card where it has been left (--x from 0 to 1000, --y) */
 .columns.is-wall {
