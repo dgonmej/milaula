@@ -1,5 +1,5 @@
 ---
-/* To go from column to column without a trackpad, only when they do not fit (src/lib/columns-nav.ts). Before #columns. */
+/* To go from column to column without a trackpad, only when they do not fit (src/lib/columns-nav.ts). Right after .board-head. */
 import Icon from './Icon.astro';
 ---
 
@@ -42,9 +42,16 @@ import Icon from './Icon.astro';
     background: var(--ml-paper);
     cursor: default;
   }
-  /* In sight all the way down, above the cards and below their menus */
+  /*
+   * Beside the title, at the right: up over the margin of .board-head and into its last 60 px, and the same down, so
+   * what follows does not move when they appear. In sight all the way down, above the cards and below their menus
+   */
   @media (min-width: 48rem) {
+    :global(.board-head:has(+ .columns-nav:not([hidden]))) {
+      max-width: calc(100% - 8rem);
+    }
     .columns-nav {
+      margin: calc(-60px - var(--ui-space-8)) 0 calc(16px + var(--ui-space-8));
       position: sticky;
       top: var(--ui-space-3);
       z-index: 4;

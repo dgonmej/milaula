@@ -42,5 +42,13 @@ export function webAddress(address?: string) {
   return url && ['http:', 'https:'].includes(url.protocol) ? url.href : undefined;
 }
 
+/** An address that stays in one line if it fits, and is broken at its dots if not (.address in board.css) */
+export function breakable(address: string) {
+  const element = document.createElement('span');
+  element.className = 'address';
+  element.append(...address.split(/(?=\.)/).flatMap((part, i) => (i === 0 ? [part] : [document.createElement('wbr'), part])));
+  return element;
+}
+
 /** «https://www.ejemplo.es/algo» → «ejemplo.es» */
 export const site = (address: string) => new URL(address).hostname.replace(/^www\./, '');

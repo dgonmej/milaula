@@ -1259,3 +1259,50 @@ test('the buttons with words have an icon that screen readers skip', async ({ pa
   await choose(page, 'Añadir a «Leemos»', 'Grabar audio');
   await expect(page.locator('#recorder-close .button-icon')).toHaveCount(1);
 });
+
+test('on a wide screen the columns start at the left and their buttons are at the right; the wall stays centred', async ({ page }) => {
+  const state = await fakeApi(page);
+  manyColumns(state);
+  state.sections[2]!.cards[0]!.link = 'https://aulaabierta.arasaac.org/materiales';
+  for (const width of [1440, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 1100 });
+    await openBoard(page);
+    const edge = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    expect((await edge('.column')).x).toBeLessThan(40);
+    expect((await edge('.board-head')).x).toBeLessThan(40);
+    const next = await edge('#columns-nav [data-step="1"]');
+    expect(width - next.x - next.width).toBeLessThan(40);
+    // In the line of the title, and without covering it
+    const head = await edge('.board-head');
+    expect(Math.abs(head.y + head.height / 2 - next.y - next.height / 2)).toBeLessThan(12);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wide-${width}.png` });
+  }
+  await expect(page.locator('[data-id="l2"] .text p wbr')).toHaveCount(2);
+  await choose(page, 'Opciones del tablero', 'Ver como muro');
+  await expect.poll(async () => (await page.locator('#columns').boundingBox())!.x).toBeGreaterThan(300);
+  // A short address is not broken where there is little width
+  expect((await page.locator('[data-id="m0"] .address').boundingBox())!.height).toBeLessThan(32);
+  await page.waitForTimeout(300);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/wide-wall.png` });
+});
+
+test('with a long title, the buttons of the columns do not cover it nor move what is below', async ({ page }) => {
+  const state = await fakeApi(page);
+  manyColumns(state);
+  state.name = 'Recursos para las necesidades específicas de apoyo educativo del segundo ciclo';
+  for (const width of [320, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await openBoard(page);
+    const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
+    const [head, previous, strip] = [await box('.board-head'), await box('#columns-nav button'), await box('.column')];
+    if (width >= 768) expect(previous.x).toBeGreaterThanOrEqual(head.x + head.width);
+    else expect(previous.y).toBeGreaterThan(head.y + head.height - 8);
+    expect(strip.y).toBeGreaterThan(head.y + head.height);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/title-${width}.png` });
+  }
+  // Down the page they are still in sight
+  await page.evaluate(() => (document.querySelector<HTMLElement>('#columns')!.style.minHeight = '3000px'));
+  await page.evaluate(() => scrollTo({ top: 1500, behavior: 'instant' }));
+  await expect(page.getByRole('button', { name: 'Columnas siguientes' })).toBeInViewport();
+});

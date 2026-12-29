@@ -4,7 +4,7 @@
  */
 import { api, ApiError, messageOf, type Board, type CardItem } from '../lib/api.ts';
 import { columnsNav } from '../lib/columns-nav.ts';
-import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
+import { baseName, breakable, describe, site, size, webAddress } from '../lib/files.ts';
 import { canRetry, pageLoading, retryButton } from '../lib/loading.ts';
 import { pictogramImage, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
@@ -66,7 +66,9 @@ function cardElement(card: CardItem, i: number) {
     link.href = page ?? fileUrl(card);
     link.rel = 'noopener noreferrer';
   }
-  element.querySelector('p')!.textContent = note ? card.text! : page ? (viewer ? what : `Enlace a ${site(page)}`) : `${what}, ${size(card.size)}`;
+  const detail = element.querySelector('p')!;
+  if (!note && page && !viewer) detail.append('Enlace a ', breakable(site(page)));
+  else detail.textContent = note ? card.text! : page ? what : `${what}, ${size(card.size)}`;
 
   if (card.pictogram) element.querySelector('.text')!.before(pictogramImage(pictogramUrl(card.pictogram)));
 

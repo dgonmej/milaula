@@ -28,10 +28,10 @@ import Icon from '../components/Icon.astro';
     <h1 id="board-name" class="hand"><span class="later">Cargando…</span></h1>
     <dgonmej-ui-button id="present" hidden><Icon name="play" />Presentar</dgonmej-ui-button>
   </div>
+  <ColumnsNav />
 
   <p id="status" class="status paper" role="status" hidden></p>
   <Skeleton />
-  <ColumnsNav />
   <div id="columns" class="columns"></div>
   <Credits slot="credits" />
 

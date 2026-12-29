@@ -41,6 +41,7 @@ import Icon from '../components/Icon.astro';
       <dgonmej-ui-button id="board-share" class="shortcut" variant="secondary"><Icon name="share-2" />Compartir</dgonmej-ui-button>
     </div>
   </div>
+  <ColumnsNav />
 
   {/* By school year, subject and support level (ML-18); only once some card has any */}
   <div id="card-filter" class="card-filter" hidden>
@@ -58,7 +59,6 @@ import Icon from '../components/Icon.astro';
   {/* How a duplication of the board goes */}
   <p id="copy-notice" class="status copy-notice paper" role="status" hidden></p>
   <Skeleton />
-  <ColumnsNav />
   <div id="columns" class="columns"></div>
   <Credits slot="credits" />
 
