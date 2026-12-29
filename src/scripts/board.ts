@@ -24,6 +24,7 @@ import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { canRetry, failed, forgetFailure, pageLoading, retryButton, SLOW, SLOW_MS, spinner, working } from '../lib/loading.ts';
 import { choosePictogram, pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
 import { present } from '../lib/present.ts';
+import { printable, printBoard } from '../lib/print.ts';
 import { recordAudio } from '../lib/recorder.ts';
 import { share } from '../lib/share.ts';
 import { enqueue } from '../lib/upload-queue.ts';
@@ -861,6 +862,7 @@ try {
     easy: () => changeEasyRead(true),
     normal: () => changeEasyRead(false),
     duplicate,
+    print: () => printBoard(id, board, () => toast.show('Alguna imagen no se ha podido cargar: se imprime sin ella.', { variant: 'danger' })),
     present: presentBoard,
     share: () => share(id),
     open: ()=> window.open(board.webUrl, '_blank', 'noopener'),
@@ -878,6 +880,7 @@ try {
       board.easyRead ? { value: 'normal', label: 'Quitar lectura fácil', icon: 'eye-off' } : { value: 'easy', label: 'Poner lectura fácil', icon: 'eye' },
       { separator: true },
       { value: 'share', label: 'Compartir…', icon: 'link' },
+      { value: 'print', label: 'Imprimir o guardar en PDF', icon: 'list-ordered' },
       ...(board.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
       { separator: true },
       { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
@@ -904,6 +907,7 @@ try {
   setInterval(catchUp, CATCH_UP_MS);
   // Back from OneDrive, or from another tab: at once
   document.addEventListener('visibilitychange', catchUp);
+  printable(id, () => board);
   // A file dropped outside a column would replace the page
   for (const type of ['dragover', 'drop']) addEventListener(type, (event) => event.preventDefault());
 } catch (error) {
