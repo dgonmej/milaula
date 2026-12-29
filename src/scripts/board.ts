@@ -17,6 +17,7 @@ import {
   type CardItem,
   type Layout,
 } from '../lib/api.ts';
+import { cardFilter, TAG_LISTS, tagList } from '../lib/card-tags.ts';
 import type { Details } from '../lib/catalog.ts';
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { coverForm } from '../lib/cover.ts';
@@ -54,6 +55,8 @@ const LOOSE = 'Para empezar';
 /** In the list of sections, where null cannot be a value */
 const LOOSE_VALUE = 'loose';
 const NO_COLOR = 'none';
+/** Not «none»: that is a support level */
+const NO_TAG = 'unset';
 const COLORS = [
   { value: NO_COLOR, label: 'Sin color' },
   { value: 'yellow', label: 'Amarillo' },
@@ -126,8 +129,15 @@ async function draw(focusOn?: string) {
   const target = selector && document.querySelector<Ui>(selector);
   if (!target) return;
   // Where it was, without moving the page: they may be looking at something else by now
+  // A card that the filter has just taken out of sight cannot have it
+  if (target.closest('.is-out')) return find('#filter-clear').focus();
   target.focus({ preventScroll: !focusOn });
 }
+
+const filter = cardFilter(async () => {
+  await draw();
+  announcer.textContent = filter.said();
+});
 
 /** What is seen of a board. The addresses of the previews are others on every reading, so only whether there is one */
 const seen = ({ name, layout, easyRead, sections }: Board) =>
@@ -269,7 +279,11 @@ function moveSection(section: Section, index: number) {
 }
 
 function upload(sectionId: string | null, files: Iterable<File>) {
-  enqueue(id, sectionId, files, () => refreshOrSay());
+  enqueue(id, sectionId, files, () => {
+    // As with a note: what has just been added must be seen
+    filter.clear();
+    return refreshOrSay();
+  });
 }
 
 function chooseFiles(sectionId: string | null) {
@@ -298,6 +312,7 @@ async function addAudio(sectionId: string | null) {
   const done = await recordAudio((file, onProgress, signal) => uploadFile(id, sectionId, file, onProgress, signal));
   if (!done) return;
   toast.show('Audio añadido', { variant: 'success' });
+  filter.clear();
   await refreshOrSay();
 }
 
@@ -322,7 +337,10 @@ async function addNote(sectionId: string | null) {
   const done = await writeNote('Escribir una nota', 'Añadir nota', async (note) => {
     created = (await send<{ id: string }>('POST', `${boardPath(id)}/notes`, { sectionId, ...note })).id;
   });
-  if (done) await refreshOrSay(created);
+  if (!done) return;
+  // A new card has no tags: with a filter on it would not be seen
+  filter.clear();
+  await refreshOrSay(created);
 }
 
 async function editNote(card: CardItem, path: string) {
@@ -365,7 +383,29 @@ async function addLink(sectionId: string | null) {
       created = (await send<{ id: string }>('POST', `${boardPath(id)}/links`, { sectionId, name, url: address })).id;
     },
   });
-  if (done) await refreshOrSay(created);
+  if (!done) return;
+  filter.clear();
+  await refreshOrSay(created);
+}
+
+/** School year, subject and support level: all optional, and only seen with an account */
+async function editTags(card: CardItem, path: string) {
+  const done = await ask({
+    heading: `Curso, área y apoyo de «${nameOf(card)}»`,
+    description: 'Para filtrar el tablero. No se ve en el enlace secreto, al presentar ni al imprimir.',
+    fields: TAG_LISTS.map(({ key, name, none, list }) => ({
+      name: key,
+      label: name,
+      value: card[key] ?? NO_TAG,
+      options: [{ value: NO_TAG, label: none }, ...Object.entries(list).map(([value, label]) => ({ value, label }))],
+    })),
+    action: 'Guardar',
+    run: async (values) => {
+      const tags = TAG_LISTS.map(({ key }) => [key, values[key] === NO_TAG ? null : values[key]]);
+      await send('PATCH', path, Object.fromEntries(tags));
+    },
+  });
+  if (done) await refreshOrSay(card.id);
 }
 
 async function addSection() {
@@ -651,6 +691,11 @@ function cardElement(card: CardItem, moves: Moves) {
   }
 
   if (card.pictogram) element.querySelector('.text')!.before(pictogramImage(pictogramUrl(card.pictogram)));
+  const tags = tagList(card);
+  if (tags) element.querySelector('.text')!.append(tags);
+  element.classList.toggle('is-out', !filter.fits(card));
+  // With cards out of sight, their order cannot be told: nothing is moved
+  const moving = filter.active() ? moves.items.map((item) => ({ ...item, disabled: true })) : moves.items;
 
   const path = cardPath(id, card.id);
   element.querySelector('.tools')!.append(
@@ -665,9 +710,10 @@ function cardElement(card: CardItem, moves: Moves) {
               { value: 'color', label: 'Color…', icon: 'circle-half' },
             ]),
         { value: 'pictogram', label: 'Pictograma…', icon: 'star' },
+        { value: 'tags', label: 'Curso, área y apoyo…', icon: 'list' },
         { separator: true },
         // Without icons: dgonmej-ui has none for «up»
-        ...moves.items,
+        ...moving,
         ...(card.webUrl ? [{ separator: true } as const, { value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
         { separator: true },
         { value: 'delete', label: 'Borrar', icon: 'trash', destructive: true },
@@ -677,6 +723,7 @@ function cardElement(card: CardItem, moves: Moves) {
         edit: () => editNote(card, path),
         color: () => chooseColor(card, path),
         pictogram: () => changePictogram(name, card.pictogram, path, card.id),
+        tags: () => editTags(card, path),
         ...moves.actions,
         open: () => window.open(card.webUrl, '_blank', 'noopener'),
         delete: () =>
@@ -747,7 +794,7 @@ function sectionElement(section: Section, s: number) {
   cards.className = 'cards';
   cards.append(...section.cards.map((card) => cardElement(card, columnMoves(card, section))));
   column.append(cards);
-  sortables.push(sortable(cards));
+  if (!filter.active()) sortables.push(sortable(cards));
 
   const add = menu('#add-tpl', `Añadir a «${title}»`, ADD_ITEMS, addActions(section.id));
   add.querySelector('button')!.setAttribute('aria-label', `Añadir a «${title}»`);
@@ -826,6 +873,8 @@ function render() {
   for (const old of sortables) old.destroy();
   sortables = [];
   resized.disconnect();
+  filter.update(allCards());
+  columns.classList.toggle('is-filtered', filter.active());
   const timeline = board.layout === 'timeline';
   columns.classList.toggle('is-wall', isWall());
   columns.classList.toggle('is-timeline', timeline);

@@ -40,6 +40,18 @@ const labels = [
     </div>
   </div>
 
+  {/* By school year, subject and support level (ML-18); only once some card has any */}
+  <div id="card-filter" class="card-filter" hidden>
+    <details class="paper">
+      <summary>Filtrar tarjetas</summary>
+      <div id="filter-groups" class="filter-groups"></div>
+    </details>
+    <p id="filter-notice" class="filter-notice paper" hidden>
+      <span><span id="filter-count"></span> Quita el filtro para moverlas.</span>
+      <button id="filter-clear" type="button" class="retry">Quitar filtro</button>
+    </p>
+  </div>
+
   <p id="status" class="status paper" role="status" hidden></p>
   {/* How a duplication of the board goes */}
   <p id="copy-notice" class="status copy-notice paper" role="status" hidden></p>

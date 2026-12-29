@@ -32,6 +32,13 @@ export const SUBJECTS = {
 } as const;
 export type Subject = keyof typeof SUBJECTS;
 
+/** How much help the activity of a card asks for (ML-18): about the activity, never about a pupil */
+export const SUPPORT = { none: 'Sin apoyo', some: 'Algo de apoyo', high: 'Mucho apoyo' } as const;
+export type Support = keyof typeof SUPPORT;
+
+/** What a card may carry to be found (ML-18) */
+export type Tags = { grade?: Grade; subject?: Subject; support?: Support };
+
 export const COVER_COLORS = { yellow: 'Amarillo', blue: 'Azul', green: 'Verde', pink: 'Rosa', purple: 'Morado' } as const;
 export type CoverColor = keyof typeof COVER_COLORS;
 

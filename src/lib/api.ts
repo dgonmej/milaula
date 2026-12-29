@@ -2,7 +2,7 @@
  * Calls to milaula-api from the browser (same address: /api/...). The session travels in an httpOnly cookie.
  */
 
-import type { Details } from './catalog.ts';
+import type { Details, Tags } from './catalog.ts';
 
 export type User ={ id: number; email: string; name: string; role: 'admin' | 'teacher' };
 
@@ -27,7 +27,8 @@ export type CardItem = {
   /** Place on the wall, if it has been given one: x from 0 to 1000 across, y in pixels */
   x?: number;
   y?: number;
-};
+  /** School year, subject and support level (ML-18); never in the answer of the secret link */
+} & Tags;
 
 export type CardColor = 'yellow' | 'blue' | 'green' | 'pink' | 'purple';
 
