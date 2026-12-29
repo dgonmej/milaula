@@ -591,14 +591,16 @@ function cardElement(card: CardItem, moves: Moves) {
       `Opciones de «${name}»`,
       [
         ...(note
-          ? [{ value: 'edit', label: 'Editar nota' }]
+          ? [{ value: 'edit', label: 'Editar nota', icon: 'quote' }]
           : [
-              { value: 'rename', label: 'Cambiar nombre' },
-              { value: 'color', label: 'Color…' },
+              { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
+              { value: 'color', label: 'Color…', icon: 'circle-half' },
             ]),
-        { value: 'pictogram', label: 'Pictograma…' },
+        { value: 'pictogram', label: 'Pictograma…', icon: 'star' },
+        { separator: true },
+        // Without icons: dgonmej-ui has none for «up»
         ...moves.items,
-        ...(card.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
+        ...(card.webUrl ? [{ separator: true } as const, { value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
         { separator: true },
         { value: 'delete', label: 'Borrar', icon: 'trash', destructive: true },
       ],
@@ -649,11 +651,12 @@ function sectionElement(section: Section, s: number) {
     holder.className = 'column-options paper';
     holder.append(
       menu(
-        '#options-tpl',
+        '#section-menu-tpl',
         `Opciones de la sección «${title}»`,
         [
-          { value: 'rename', label: 'Cambiar nombre' },
-          { value: 'pictogram', label: 'Pictograma…' },
+          { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
+          { value: 'pictogram', label: 'Pictograma…', icon: 'star' },
+          { separator: true },
           { value: 'before', label: 'Mover antes', disabled: index === 0 },
           { value: 'after', label: 'Mover después', disabled: index === named.length - 1 },
           { separator: true },
@@ -686,10 +689,10 @@ function sectionElement(section: Section, s: number) {
 }
 
 const ADD_ITEMS: MenuItem[] = [
-  { value: 'note', label: 'Escribir nota' },
-  { value: 'files', label: 'Subir archivos' },
-  { value: 'photo', label: 'Hacer foto' },
-  { value: 'audio', label: 'Grabar audio' },
+  { value: 'note', label: 'Escribir nota', icon: 'quote' },
+  { value: 'files', label: 'Subir archivos', icon: 'share' },
+  { value: 'photo', label: 'Hacer foto', icon: 'eye' },
+  { value: 'audio', label: 'Grabar audio', icon: 'mic' },
   { value: 'link', label: 'Pegar enlace', icon: 'link' },
 ];
 
@@ -789,7 +792,7 @@ try {
   await refresh();
   const options = find('#board-options');
   const addMenu = menu('#board-add-tpl', 'Añadir al tablero', [], { section: addSection, ...addActions(null) });
-  const optionsMenu = menu('#options-tpl', 'Opciones del tablero', [], {
+  const optionsMenu = menu('#board-menu-tpl','Opciones del tablero', [], {
     rename: () => rename('Cambiar nombre del tablero', boardPath(id), board.name),
     wall: () => changeLayout('wall'),
     columns: () => changeLayout('columns'),
@@ -800,20 +803,29 @@ try {
     share: () => share(id),
     open: ()=> window.open(board.webUrl, '_blank', 'noopener'),
   });
+  const presentButton = find('#board-present');
+  presentButton.addEventListener('ui-click', presentBoard);
+  find('#board-share').addEventListener('ui-click', () => share(id));
   drawMenus = () => {
-    addMenu.items = [...(isWall() ? [] : [{ value: 'section', label: 'Nueva sección', icon: 'plus' }]), ...ADD_ITEMS];
+    addMenu.items = [...(isWall() ? [] : [{ value: 'section', label: 'Nueva sección', icon: 'plus' }, { separator: true } as const]), ...ADD_ITEMS];
+    const empty = allCards().length === 0;
+    // Grouped by what one is after: see, share, change
     optionsMenu.items = [
-      { value: 'present', label: 'Presentar', disabled: allCards().length === 0 },
+      { value: 'present', label: 'Presentar', icon: 'play', disabled: empty },
+      isWall() ? { value: 'columns', label: 'Ver en columnas', icon: 'list' } : { value: 'wall', label: 'Ver como muro', icon: 'sliders' },
+      board.easyRead ? { value: 'normal', label: 'Quitar lectura fácil', icon: 'eye-off' } : { value: 'easy', label: 'Poner lectura fácil', icon: 'eye' },
+      { separator: true },
       { value: 'share', label: 'Compartir…', icon: 'link' },
-      { value: 'rename', label: 'Cambiar nombre' },
-      { value: 'duplicate', label: 'Duplicar tablero' },
-      isWall()? { value: 'columns', label: 'Ver en columnas' } : { value: 'wall', label: 'Ver como muro' },
-      board.easyRead ? { value: 'normal', label: 'Quitar lectura fácil' } : { value: 'easy', label: 'Poner lectura fácil' },
       ...(board.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
+      { separator: true },
+      { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
+      { value: 'duplicate', label: 'Duplicar tablero', icon: 'plus' },
     ];
+    presentButton.toggleAttribute('disabled', empty);
   };
   drawMenus();
-  options.append(addMenu, optionsMenu);
+  options.prepend(addMenu);
+  options.append(optionsMenu);
   labelTrigger(options, 'Opciones del tablero');
   options.hidden = false;
   dragOnWall(columns, (cardId, place) => {

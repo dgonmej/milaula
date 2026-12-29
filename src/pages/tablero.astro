@@ -31,14 +31,18 @@ const labels = [
 
   <div class="board-head paper">
     <h1 id="board-name" class="hand" tabindex="-1">Cargando…</h1>
-    <div id="board-options" class="board-options" hidden></div>
+    <div id="board-options" class="board-options" hidden>
+      {/* The most used, in sight where they fit; they are also in the menu */}
+      <dgonmej-ui-button id="board-present" class="shortcut" variant="secondary">Presentar</dgonmej-ui-button>
+      <dgonmej-ui-button id="board-share" class="shortcut" variant="secondary">Compartir</dgonmej-ui-button>
+    </div>
   </div>
 
   <p id="status" class="status paper" role="status" hidden></p>
   {/* How a duplication of the board goes */}
   <p id="copy-notice" class="status copy-notice paper" role="status" hidden></p>
   <div id="columns" class="columns"></div>
-  <Credits />
+  <Credits slot="credits" />
 
   {kinds.map((kind) => (
     <template data-card={kind}>
@@ -54,6 +58,19 @@ const labels = [
     <dgonmej-ui-menu placement="bottom-end">
       <dgonmej-ui-button slot="trigger" class="options" variant="ghost" icon>
         <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+      </dgonmej-ui-button>
+    </dgonmej-ui-menu>
+  </template>
+  {/* Each menu has its own button: the board's says it in words, a section's has sliders and a card's the dots */}
+  <template id="board-menu-tpl">
+    <dgonmej-ui-menu placement="bottom-end">
+      <dgonmej-ui-button slot="trigger" class="options" variant="ghost">Opciones</dgonmej-ui-button>
+    </dgonmej-ui-menu>
+  </template>
+  <template id="section-menu-tpl">
+    <dgonmej-ui-menu placement="bottom-end">
+      <dgonmej-ui-button slot="trigger" class="options" variant="ghost" icon>
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9" /><circle cx="16" cy="7" r="2.5" /><circle cx="8" cy="17" r="2.5" /></svg>
       </dgonmej-ui-button>
     </dgonmej-ui-menu>
   </template>
@@ -111,8 +128,14 @@ const labels = [
   }
   .board-options {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--ui-space-1);
+    gap: var(--ui-space-2);
+  }
+  @media (max-width: 47.99rem) {
+    .shortcut {
+      display: none;
+    }
   }
   .board-options[hidden] {
     display: none;
@@ -168,7 +191,7 @@ const labels = [
     white-space: nowrap;
   }
   .columns :global(.column.is-target) {
-    outline: 3px dashed var(--ml-paper);
+    outline: 3px dashed var(--ml-accent);
     outline-offset: var(--ui-space-3);
   }
   .columns :global(.column-options) {
@@ -184,9 +207,10 @@ const labels = [
     min-height: 48px;
     font: inherit;
     font-weight: 600;
-    color: var(--ml-blue-ink);
+    color: var(--ml-accent-ink);
     background: var(--ml-paper);
-    border: 2px dashed var(--ml-blue-ink);
+    border: 2px dashed var(--ml-accent-ink);
+    border-radius: var(--ui-radius-pill);
     cursor: pointer;
     transition: transform var(--ui-duration-fast) var(--ui-ease-out);
   }
