@@ -7,6 +7,8 @@ import Base from '../layouts/Base.astro';
 import Pin from '../components/Pin.astro';
 import UserBar from '../components/UserBar.astro';
 import Skeleton from '../components/Skeleton.astro';
+import Credits from '../components/Credits.astro';
+import Pictograms from '../components/Pictograms.astro';
 ---
 
 <Base title="Tus tableros" description="Los tableros de Milaula.">
@@ -19,13 +21,36 @@ import Skeleton from '../components/Skeleton.astro';
 
   <p id="status" class="status paper" role="status" hidden></p>
   <Skeleton />
+  <search id="filters" class="filters paper" hidden>
+    <label class="field name">
+      Buscar por nombre
+      <input id="filter-text" type="search" autocomplete="off" />
+    </label>
+    <label class="field">
+      Materia
+      <select id="filter-subject"><option value="">Todas</option></select>
+    </label>
+    <label class="field">
+      Curso
+      <select id="filter-grade"><option value="">Todos</option></select>
+    </label>
+    <p class="found">
+      <span id="found" role="status"></span>
+      <button id="clear" type="button" class="retry" hidden>Quitar filtros</button>
+    </p>
+  </search>
+  <p id="nothing" class="status paper" hidden>Ningún tablero coincide. Prueba con otro nombre o quita los filtros.</p>
   <ul id="boards" class="boards" hidden></ul>
+  <Credits slot="credits" />
+  <Pictograms />
 
   <template id="board-tpl">
     <li class="board paper">
       <Pin color="red" />
+      <div class="cover" hidden></div>
       <h2 class="hand"><a class="open" href="#"></a></h2>
       <p class="count"></p>
+      <ul class="tags" role="list"></ul>
     </li>
   </template>
 </Base>
@@ -34,6 +59,9 @@ import Skeleton from '../components/Skeleton.astro';
   import { api, messageOf, requireUser, send, showUser, type BoardSummary } from '../lib/api.ts';
   import { ask } from '../lib/dialogs.ts';
   import { canRetry, pageLoading, retryButton } from '../lib/loading.ts';
+  import { GRADES, matches, SUBJECTS } from '../lib/catalog.ts';
+  import { coverForm } from '../lib/cover.ts';
+  import { pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
 
   const status = document.querySelector<HTMLElement>('#status')!;
   const list = document.querySelector<HTMLUListElement>('#boards')!;
@@ -45,18 +73,80 @@ import Skeleton from '../components/Skeleton.astro';
 
   create.addEventListener('ui-click', async () => {
     let id = '';
+    // The name written so far, to look for the pictogram of the board
+    const cover = coverForm({}, () => {
+      const field = cover.element.parentElement?.querySelector<HTMLElement & { value: string }>('dgonmej-ui-text-field');
+      return field?.value ?? '';
+    });
     const done = await ask({
       heading: 'Crear tablero',
-      fields: [{ name: 'name', label: 'Nombre', placeholder: 'El bosque en otoño' }],
+      fields: [{ name: 'name', label: 'Nombre', placeholder: 'El bosque en otoño' }, ...cover.fields],
+      extra: cover.element,
       action: 'Crear tablero',
-      run: async ({ name }) => {
-        id = (await send<{ id: string }>('POST', '/boards', { name })).id;
+      run: async (values) => {
+        // What is not chosen is not sent
+        id = (await send<{ id: string }>('POST', '/boards', { name: values.name, ...cover.read(values) })).id;
       },
     });
     if (done) location.assign(boardUrl(id));
   });
 
-  const countText = (n: number) => (n === 0 ? 'Vacío' : n === 1 ? '1 elemento' : `${n} elementos`);
+  /** With fewer than this, all of them are seen at once and the filters would be in the way */
+  const FILTERS_FROM = 6;
+
+  const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+  const filters = find('#filters');
+  const text = find<HTMLInputElement>('#filter-text');
+  const subject = find<HTMLSelectElement>('#filter-subject');
+  const grade = find<HTMLSelectElement>('#filter-grade');
+  const clear = find<HTMLButtonElement>('#clear');
+
+  /** Only what some board has; a list with nothing to choose is not shown */
+  function offer(select: HTMLSelectElement, names: Record<string, string>, used: (string | undefined)[]) {
+    const present = Object.entries(names).filter(([value]) => used.includes(value));
+    select.append(...present.map(([value, label]) => new Option(label, value)));
+    select.parentElement!.hidden = present.length === 0;
+  }
+
+  function setUpFilters(boards: BoardSummary[], items: HTMLLIElement[]) {
+    offer(subject, SUBJECTS, boards.map((board) => board.subject));
+    offer(grade, GRADES, boards.map((board) => board.grade));
+    const apply = () => {
+      const filter = { text: text.value, subject: subject.value, grade: grade.value };
+      let shown = 0;
+      boards.forEach((board, i) => {
+        const fits = matches(board, filter);
+        items[i]!.hidden = !fits;
+        if (fits) shown++;
+      });
+      const filtering = Boolean(filter.text.trim() || filter.subject || filter.grade);
+      find('#found').textContent = filtering ? `${shown} de ${boards.length} tableros` : `${boards.length} tableros`;
+      clear.hidden = !filtering;
+      find('#nothing').hidden = shown > 0;
+    };
+    filters.addEventListener('input', apply);
+    clear.addEventListener('click', () => {
+      text.value = subject.value = grade.value = '';
+      apply();
+      text.focus();
+    });
+    // Also what the browser keeps in the fields when coming back to the page
+    apply();
+    filters.hidden = false;
+  }
+
+  function draw(board: BoardSummary, item: HTMLLIElement) {
+    const cover = item.querySelector<HTMLElement>('.cover')!;
+    cover.hidden = !board.color && !board.pictogram;
+    if (board.color) cover.style.background = `var(--ml-note-${board.color})`;
+    if (board.pictogram) cover.append(pictogramImage(pictogramUrl(board.pictogram)));
+    const tags = [board.subject && SUBJECTS[board.subject], board.grade && GRADES[board.grade]].filter(Boolean);
+    item.querySelector('.tags')!.append(
+      ...tags.map((tag) => Object.assign(document.createElement('li'), { textContent: tag })),
+    );
+  }
+
+  const countText =(n: number) => (n === 0 ? 'Vacío' : n === 1 ? '1 elemento' : `${n} elementos`);
 
   const loaded = pageLoading('Cargando tableros…');
   try {
@@ -69,7 +159,7 @@ import Skeleton from '../components/Skeleton.astro';
         'Todavía no hay tableros. Crea el primero: se guardará como una carpeta de Aplicaciones/Milaula en OneDrive.';
       status.hidden = false;
     } else {
-      boards.forEach((board, i) => {
+      const items = boards.map((board, i) => {
         const item = tpl.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
         item.style.setProperty('--tilt', `${[-1, 0.8, -0.5, 1.2][i % 4]}deg`);
         item.querySelector('circle')?.setAttribute('fill', `var(--ml-${pins[i % pins.length]})`);
@@ -77,9 +167,13 @@ import Skeleton from '../components/Skeleton.astro';
         link.textContent = board.name;
         link.href = boardUrl(board.id);
         item.querySelector('.count')!.textContent = countText(board.items);
+        draw(board, item);
         list.append(item);
+        return item;
       });
       list.hidden = false;
+      showCredits(boards.some((board) => board.pictogram));
+      if (boards.length >= FILTERS_FROM) setUpFilters(boards, items);
     }
   } catch (error) {
     loaded();
@@ -158,5 +252,94 @@ import Skeleton from '../components/Skeleton.astro';
     margin: var(--ui-space-1) 0 0;
     color: var(--ml-ink-soft);
     font-size: var(--ui-font-size-subhead);
+  }
+  .cover {
+    display: grid;
+    place-items: center;
+    height: 7rem;
+    margin-bottom: var(--ui-space-3);
+    background: var(--ml-note-cream);
+    border-radius: var(--ui-radius-md);
+  }
+  .cover[hidden] {
+    display: none;
+  }
+  .cover :global(.pictogram) {
+    width: 5.5rem;
+    height: 5.5rem;
+    padding: var(--ui-space-1);
+    background: #ffffff;
+    border-radius: var(--ui-radius-sm);
+  }
+  .tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--ui-space-2);
+    margin: var(--ui-space-3) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--ui-font-size-footnote);
+  }
+  .tags:empty {
+    display: none;
+  }
+  .tags :global(li) {
+    padding: var(--ui-space-1) var(--ui-space-3);
+    border: 1px solid var(--ml-frame);
+    border-radius: var(--ui-radius-pill);
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--ui-space-3) var(--ui-space-4);
+    margin-bottom: var(--ui-space-8);
+    padding: var(--ui-space-4) var(--ui-space-5);
+  }
+  .filters[hidden],
+  .field[hidden] {
+    display: none;
+  }
+  .field {
+    display: grid;
+    flex: 1 1 12rem;
+    gap: var(--ui-space-1);
+    min-width: 0;
+    font-size: var(--ui-font-size-subhead);
+  }
+  .field.name {
+    flex-grow: 2;
+  }
+  .field input,
+  .field select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 var(--ui-space-3);
+    font: inherit;
+    font-size: var(--ui-font-size-body);
+    color: var(--ml-ink);
+    background: #ffffff;
+    border: 1px solid var(--ml-ink-soft);
+    border-radius: var(--ui-radius-md);
+  }
+  /* Or Safari keeps its own height, smaller than a finger */
+  .field select {
+    -webkit-appearance: menulist-button;
+  }
+  .found {
+    display: flex;
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+    margin: 0;
+    color: var(--ml-ink-soft);
+    font-size: var(--ui-font-size-subhead);
+  }
+  #nothing {
+    margin-bottom: var(--ui-space-8);
   }
 </style>

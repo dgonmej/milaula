@@ -139,7 +139,7 @@ function setUp(dialog: HTMLDialogElement) {
 }
 
 /** Resolves when the dialog closes: true if one has been put or taken away. current: the one there is */
-export function choosePictogram(name: string, current: number | undefined, save: Save) {
+export function choosePictogram(name: string, current: number | undefined, save: Save, query = name) {
   const dialog = element<HTMLDialogElement>('');
   setUp(dialog);
   const mine: Use = { save, done: false };
@@ -151,7 +151,7 @@ export function choosePictogram(name: string, current: number | undefined, save:
   element<Button>('-remove').hidden = current === undefined;
   element('-found').replaceChildren();
   // Its first words, to be changed: it is not searched alone, as a title may say more than what should go to ARASAAC
-  element<Field>('-query').value = name.split(/\s+/).slice(0, 5).join(' ').slice(0, 60);
+  element<Field>('-query').value = query.split(/\s+/).slice(0, 5).join(' ').slice(0, 60);
   say('Escribe una palabra y pulsa «Buscar».');
   return new Promise<boolean>((resolve) => {
     dialog.addEventListener('close', async () => {

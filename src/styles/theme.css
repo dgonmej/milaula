@@ -164,6 +164,65 @@ dgonmej-ui-menu::part(menu) {
   gap: var(--ui-space-4);
 }
 
+/* Cover of a board (ML-31, lib/cover.ts) */
+.cover-fields {
+  display: grid;
+  gap: var(--ui-space-4);
+}
+.cover-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cover-colors legend {
+  margin-bottom: var(--ui-space-2);
+  padding: 0;
+  font-size: var(--ui-font-size-subhead);
+}
+.cover-colors label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 44px;
+  cursor: pointer;
+}
+.cover-colors input {
+  accent-color: var(--ml-accent);
+}
+.cover-colors .swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--ml-ink-soft);
+  border-radius: 50%;
+}
+.cover-pictogram {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+.cover-pictogram .pictogram {
+  display: block;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.cover-pictogram span:empty {
+  display: none;
+}
+.cover-pictogram p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--ui-font-size-footnote);
+  color: var(--ml-ink-soft);
+}
+.cover-pictogram p[hidden] {
+  display: none;
+}
+
 /* On phones the buttons fill their row, instead of leaving uneven gaps */
 @media (max-width: 479px) {
   dgonmej-ui-dialog > [slot='actions'] {

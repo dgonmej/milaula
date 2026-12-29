@@ -2,9 +2,11 @@
  * Calls to milaula-api from the browser (same address: /api/...). The session travels in an httpOnly cookie.
  */
 
-export type User = { id: number; email: string; name: string; role: 'admin' | 'teacher' };
+import type { Details } from './catalog.ts';
 
-export type BoardSummary = { id: string; name: string; items: number; modified?: string };
+export type User ={ id: number; email: string; name: string; role: 'admin' | 'teacher' };
+
+export type BoardSummary = { id: string; name: string; items: number; modified?: string } & Details;
 
 export type CardItem = {
   id: string;
@@ -40,7 +42,8 @@ export type Board = {
   /** What the pupils see (the secret link and the presentation), bigger and plainer */
   easyRead?: boolean;
   sections: { id: string | null; name: string | null; pictogram?: number; cards: CardItem[] }[];
-};
+  /** Cover, subject and school year (ML-31); never in the answer of the secret link */
+} & Details;
 
 /** The API answered with an error; message is already in Spanish, for the user */
 export class ApiError extends Error {

@@ -16,7 +16,9 @@ import {
   type CardColor,
   type CardItem,
 } from '../lib/api.ts';
+import type { Details } from '../lib/catalog.ts';
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
+import { coverForm } from '../lib/cover.ts';
 import { ask } from '../lib/dialogs.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { canRetry, failed, forgetFailure, pageLoading, retryButton, SLOW, SLOW_MS, spinner, working } from '../lib/loading.ts';
@@ -403,6 +405,27 @@ async function remove(heading: string, description: string, action: string, path
   await refreshOrSay();
   // What had the focus is gone
   nameEl.focus();
+}
+
+/** How the board is found in the list (ML-31); nothing of this is seen on the board itself */
+async function editDetails() {
+  const cover = coverForm(board, () => board.name);
+  let chosen: Details = {};
+  const done = await ask({
+    heading: 'Portada, materia y curso',
+    description: 'Para encontrar el tablero en «Tus tableros». No se ve en el enlace secreto.',
+    fields: cover.fields,
+    extra: cover.element,
+    action: 'Guardar',
+    run: async (values) => {
+      chosen = cover.read(values);
+      const { color = null, pictogram = null, subject = null, grade = null } = chosen;
+      await send('PATCH', boardPath(id), { details: { color, pictogram, subject, grade } });
+    },
+  });
+  if (!done) return;
+  Object.assign(board, { color: undefined, pictogram: undefined, subject: undefined, grade: undefined }, chosen);
+  toast.show('Portada, materia y curso guardados', { variant: 'success' });
 }
 
 let duplicating = false;
@@ -832,6 +855,7 @@ try {
   const addMenu = menu('#board-add-tpl', 'Añadir al tablero', [], { section: addSection, ...addActions(null) });
   const optionsMenu = menu('#board-menu-tpl','Opciones del tablero', [], {
     rename: () => rename('Cambiar nombre del tablero', boardPath(id), board.name),
+    details: editDetails,
     wall: () => changeLayout('wall'),
     columns: () => changeLayout('columns'),
     easy: () => changeEasyRead(true),
@@ -857,6 +881,7 @@ try {
       ...(board.webUrl ? [{ value: 'open', label: 'Abrir en OneDrive', icon: 'external-link' }] : []),
       { separator: true },
       { value: 'rename', label: 'Cambiar nombre', icon: 'italic' },
+      { value: 'details', label: 'Portada, materia y curso…', icon: 'star' },
       { value: 'duplicate', label: 'Duplicar tablero', icon: 'plus' },
     ];
     presentButton.toggleAttribute('disabled', empty);
