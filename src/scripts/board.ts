@@ -22,6 +22,7 @@ import { choices, type Details } from '../lib/catalog.ts';
 import { copiedBoard, startCopy } from '../lib/copy-board.ts';
 import { coverForm } from '../lib/cover.ts';
 import { ask } from '../lib/dialogs.ts';
+import { isYouTubePage } from '../lib/embeds.ts';
 import { baseName, describe, site, size, webAddress } from '../lib/files.ts';
 import { canRetry, failed, forgetFailure, pageLoading, retryButton, SLOW, SLOW_MS, spinner, working } from '../lib/loading.ts';
 import { choosePictogram, pictogramImage, pictogramUrl, showCredits } from '../lib/pictograms.ts';
@@ -368,6 +369,8 @@ async function changePictogram(name: string, current: number | undefined, path: 
   if (done) await refreshOrSay(itemId);
 }
 
+const withProtocol = (url: string) => (/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : `https://${url}`);
+
 async function addLink(sectionId: string | null) {
   let created = '';
   const done = await ask({
@@ -377,9 +380,13 @@ async function addLink(sectionId: string | null) {
       { name: 'url', label: 'Dirección', type: 'url', placeholder: 'https://' },
       { name: 'name', label: 'Título de la tarjeta (opcional)', helper: 'Vacío, se pone el de la página.', optional: true },
     ],
+    notice: ({ url }) =>
+      isYouTubePage(withProtocol(url!))
+        ? 'Esta página de YouTube no es un vídeo, así que se abrirá aparte. Para verlo en el tablero, abre el vídeo y copia su dirección.'
+        : undefined,
     action: 'Añadir enlace',
     run: async ({ url, name }) => {
-      const address = /^[a-z][a-z0-9+.-]*:/i.test(url!) ? url : `https://${url}`;
+      const address = withProtocol(url!);
       created = (await send<{ id: string }>('POST', `${boardPath(id)}/links`, { sectionId, name: name || undefined, url: address })).id;
     },
   });

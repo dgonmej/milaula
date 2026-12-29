@@ -408,6 +408,27 @@ test('a link can be pasted without a title: the API gives it that of the page', 
   await expect.poll(() => state.calls).toEqual(['POST /boards/b1/links {"sectionId":"s2","url":"https://ejemplo.es/juego"}']);
 });
 
+test('a page of YouTube that is not a video is told before adding it, and can be added all the same', async ({ page }) => {
+  const state = await fakeApi(page);
+  await openBoard(page);
+  await choose(page, 'Añadir a «Jugamos»', 'Pegar enlace');
+  const notice = page.getByText('Esta página de YouTube no es un vídeo');
+  const address = page.getByLabel('Dirección');
+  for (const other of ['youtu', 'youtube.com/watch?v=abcdefghi_1', 'https://youtu.be/abcdefghi_1', 'https://ejemplo.es/youtube.com']) {
+    await address.fill(other);
+    await expect(notice).toHaveCount(0);
+  }
+  await address.fill('https://www.youtube.com/results?search_query=bosque');
+  await expect(notice).toBeVisible();
+  for (const width of [320, 375, 768, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/yt-${width}.png` });
+  }
+  await page.getByRole('button', { name: 'Añadir enlace' }).click();
+  await expect.poll(() => state.calls).toEqual(['POST /boards/b1/links {"sectionId":"s2","url":"https://www.youtube.com/results?search_query=bosque"}']);
+});
+
 test('an address that is not a web page never becomes a link', async ({ page }) => {
   const state = await fakeApi(page);
   const card = state.sections[0]!.cards.find(({ id }) => id === 'f3')! as { link?: string; webUrl?: string };

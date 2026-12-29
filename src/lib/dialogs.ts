@@ -27,6 +27,8 @@ interface Options {
   fields?: Field[];
   /** Anything else to choose, below the fields */
   extra?: HTMLElement;
+  /** Something to know about what has been written so far; it does not stop anything */
+  notice?: (values: Record<string, string>) => string | undefined;
   /** Text of the button that does it, with a verb */
   action: string;
   danger?: boolean;
@@ -35,7 +37,7 @@ interface Options {
 }
 
 /** Resolves when the dialog closes: true if it was done, even if it was closed while saving; false if not */
-export function ask({ heading, description, fields = [], extra, action, danger = false, run }: Options) {
+export function ask({ heading, description, fields = [], extra, notice, action, danger = false, run }: Options) {
   return new Promise<boolean>((resolve) => {
     const dialog = document.createElement('dgonmej-ui-dialog') as Dialog;
     dialog.setAttribute('heading', heading);
@@ -56,7 +58,13 @@ export function ask({ heading, description, fields = [], extra, action, danger =
     problem.className = 'dialog-error';
     problem.setAttribute('role', 'alert');
     problem.hidden = true;
-    body.append(...inputs, ...(extra ? [extra] : []), problem);
+    const values = () => Object.fromEntries(inputs.map((input, i) => [fields[i]!.name, input.value.trim()]));
+    // Always there, empty: a screen reader only reads what changes inside
+    const aside = document.createElement('p');
+    aside.className = 'dialog-notice';
+    aside.setAttribute('role', 'status');
+    if (notice) body.addEventListener('ui-input', () => (aside.textContent = notice(values()) ?? ''));
+    body.append(...inputs, ...(extra ? [extra] : []), ...(notice ? [aside] : []), problem);
 
     const button = (text: string, variant: string) => {
       const element = document.createElement('dgonmej-ui-button') as Button;
@@ -75,7 +83,6 @@ export function ask({ heading, description, fields = [], extra, action, danger =
     let saving: Promise<void> = Promise.resolve();
     const submit = async () => {
       if (sending || done) return;
-      const values = Object.fromEntries(inputs.map((input, i) => [fields[i]!.name, input.value.trim()]));
       const empty = inputs.find((input, i) => !input.value.trim() && !fields[i]!.optional);
       if (empty) {
         empty.error = 'Rellena este dato.';
@@ -96,7 +103,7 @@ export function ask({ heading, description, fields = [], extra, action, danger =
         wait.textContent = message;
       });
       try {
-        const request = run(values).then(() => {
+        const request = run(values()).then(() => {
           done = true;
         });
         saving = request.catch(() => {});
